@@ -394,11 +394,13 @@ export function buildSkinIni(
             (barGroup.height * barGroup.scaleY).toString() +
             " * #Scale#)",
           BarOrientation: "Horizontal",
-          BarColor: background.fill
-            ? hexToRgb(background.fill, background.opacity)
-            : "0,0,0,255",
-          SolidColor: foreground.fill
+          // Rainmeter: BarColor is the filled part, SolidColor the meter
+          // background behind it.
+          BarColor: foreground.fill
             ? hexToRgb(foreground.fill, foreground.opacity)
+            : "0,0,0,255",
+          SolidColor: background.fill
+            ? hexToRgb(background.fill, background.opacity)
             : "0,0,0,255",
         },
       },
