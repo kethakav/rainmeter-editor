@@ -14,6 +14,10 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [canvas] Delete/Backspace removes the selected layers; arrow keys nudge them (Shift: 10px); Esc and V/T/I/S/R/B switch tools
+- [ui] Tool and zoom controls share one bottom bar that wraps on narrow windows instead of overlapping
+- [ui] Number fields ignore invalid input, revert it on blur, and step with ArrowUp/ArrowDown
+
 - [canvas] `npm run dev` runs in a plain browser with a Tauri mock (`src/dev/tauriBrowserMock.ts`, dev only); `.claude/launch.json` (40d763a)
 - [build] Remove 29 debug `console.log` calls; ESLint warns on new ones; drop unused version state in sidebar-right (1615ea2)
 - [ui] Measure dropdowns render from the measure tables; same IDs, labels, order (0a08cbe)
