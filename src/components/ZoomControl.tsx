@@ -1,12 +1,12 @@
-import React from 'react';
-import { Button } from '@/components/ui/button';
+import React from "react";
+import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { Minus, Plus, Maximize, RotateCcw } from 'lucide-react';
+} from "@/components/ui/tooltip";
+import { Minus, Plus, Maximize, RotateCcw } from "lucide-react";
 
 interface ZoomControlProps {
   zoom: number;
@@ -29,16 +29,19 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
 }) => {
   const handleZoomOut = () => {
     // Find the next step down
-    const currentIdx = ZOOM_STEPS.findIndex(s => s >= zoom);
-    const nextIdx = Math.max(0, (currentIdx <= 0 ? 0 : currentIdx - 1));
+    const currentIdx = ZOOM_STEPS.findIndex((s) => s >= zoom);
+    const nextIdx = Math.max(0, currentIdx <= 0 ? 0 : currentIdx - 1);
     const newZoom = Math.max(min, ZOOM_STEPS[nextIdx]);
     onZoomChange(newZoom);
   };
 
   const handleZoomIn = () => {
     // Find the next step up
-    const currentIdx = ZOOM_STEPS.findIndex(s => s > zoom);
-    const nextIdx = currentIdx === -1 ? ZOOM_STEPS.length - 1 : Math.min(ZOOM_STEPS.length - 1, currentIdx);
+    const currentIdx = ZOOM_STEPS.findIndex((s) => s > zoom);
+    const nextIdx =
+      currentIdx === -1
+        ? ZOOM_STEPS.length - 1
+        : Math.min(ZOOM_STEPS.length - 1, currentIdx);
     const newZoom = Math.min(max, ZOOM_STEPS[nextIdx]);
     onZoomChange(newZoom);
   };

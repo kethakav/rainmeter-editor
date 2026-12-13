@@ -7,7 +7,6 @@ A modern, open-source GUI editor for [Rainmeter](https://www.rainmeter.net/) ski
 
 > **Note:** Rainmeter Editor and Rainmeter itself are **Windows-only**. This app will not run on macOS or Linux.
 
-
 ## Features
 
 - **Visual Skin Editor:** Drag-and-drop interface for creating and arranging layers (text, images, bars, rotators, etc.)
@@ -21,15 +20,15 @@ A modern, open-source GUI editor for [Rainmeter](https://www.rainmeter.net/) ski
   - Fast, lightweight Tauri backend
 - **Community:** Discord and Reddit for support, feedback, and sharing
 
-
 ## Screenshots & Videos
 
 #### YouTube Tutorial (Click on the image)
-[![Video 2](media/images/explorer_QlFPmVzH8R.png)](https://youtu.be/FxBZCdO-a5o)  
+
+[![Video 2](media/images/explorer_QlFPmVzH8R.png)](https://youtu.be/FxBZCdO-a5o)
+
 #### Screenshots
+
 ![Screenshot 1](media/images/ss-rm-editor.png)
-
-
 
 ## Quick Start (Development)
 
@@ -39,12 +38,14 @@ A modern, open-source GUI editor for [Rainmeter](https://www.rainmeter.net/) ski
    - [npm](https://www.npmjs.com/) or [pnpm](https://pnpm.io/)
 
 2. **Clone the Repository:**
+
    ```sh
    git clone https://github.com/kethakav/rainmeter-editor.git
    cd rainmeter-editor
    ```
 
 3. **Install Dependencies:**
+
    ```sh
    npm install
    # or
@@ -56,7 +57,6 @@ A modern, open-source GUI editor for [Rainmeter](https://www.rainmeter.net/) ski
    npm run tauri dev
    ```
    The app will open in a native window. You can now start designing Rainmeter skins!
-
 
 ## Download and Install (Windows)
 
@@ -72,14 +72,12 @@ Alternatively, you can also find releases on the [GitHub Releases](https://githu
    - Click on "More info".
    - Click on "Run anyway".
 
-
 ## Usage
 
 - Use the toolbar to add text, images, bars, and rotators to your canvas.
 - Arrange and configure layers using the sidebars.
 - Export your skin via the Export button; the app will generate a Rainmeter-compatible folder with all assets and an `.ini` file.
 - Import/export project support is coming soon.
-
 
 ## Community & Support
 
@@ -88,16 +86,13 @@ Alternatively, you can also find releases on the [GitHub Releases](https://githu
 - [Report a Bug](https://github.com/kethakav/rainmeter-editor/issues/new?template=bug_report.yml)
 - [Request a Feature](https://github.com/kethakav/rainmeter-editor/issues/new?template=feature_request.yml)
 
-
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines. All contributions, bug reports, and feature requests are welcome!
 
-
 ## Security
 
 See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
-
 
 ## License
 

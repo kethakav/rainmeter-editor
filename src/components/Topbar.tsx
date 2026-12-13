@@ -1,22 +1,22 @@
-import React, { useEffect, useState } from 'react';
-import { Button } from './ui/button';
+import React, { useEffect, useState } from "react";
+import { Button } from "./ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { handleCreateDirectory } from '@/services/ExportToINI';
-import { useToast } from "@/hooks/use-toast"
-import ExportModal from './ExportModal'
-import { checkForAppUpdates } from '@/services/CheckForAppUpdates';
-import { version as appVersion } from '../../package.json';
-import { Badge } from './ui/badge';
-import { FaBug, FaDiscord } from 'react-icons/fa';
-import { open } from '@tauri-apps/plugin-shell';
+import { handleCreateDirectory } from "@/services/ExportToINI";
+import { useToast } from "@/hooks/use-toast";
+import ExportModal from "./ExportModal";
+import { checkForAppUpdates } from "@/services/CheckForAppUpdates";
+import { version as appVersion } from "../../package.json";
+import { Badge } from "./ui/badge";
+import { FaBug, FaDiscord } from "react-icons/fa";
+import { open } from "@tauri-apps/plugin-shell";
 
 const Topbar: React.FC = () => {
-  const [version, setVersion] = useState('1.0.0'); // Add version state
+  const [version, setVersion] = useState("1.0.0"); // Add version state
   const v = appVersion;
 
   useEffect(() => {
@@ -29,20 +29,29 @@ const Topbar: React.FC = () => {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const { toast } = useToast();
 
-  const handleExport = async (metadata: { name: string; author: string; version: string; description: string},  allowScrollResize: boolean ) => {
+  const handleExport = async (
+    metadata: {
+      name: string;
+      author: string;
+      version: string;
+      description: string;
+    },
+    allowScrollResize: boolean,
+  ) => {
     const success = await handleCreateDirectory(metadata, allowScrollResize);
 
     if (success) {
-        toast({
-            title: "Export Successful",
-            description: "Your Rainmeter skin has been exported successfully.",
-        });
+      toast({
+        title: "Export Successful",
+        description: "Your Rainmeter skin has been exported successfully.",
+      });
     } else {
-        toast({
-            title: "Export Failed",
-            description: "There was an error exporting your Rainmeter skin. Please try again. Most likely the skin already exists.",
-            variant: "destructive",
-        });
+      toast({
+        title: "Export Failed",
+        description:
+          "There was an error exporting your Rainmeter skin. Please try again. Most likely the skin already exists.",
+        variant: "destructive",
+      });
     }
 
     return success;
@@ -78,9 +87,9 @@ const Topbar: React.FC = () => {
           </Tooltip> */}
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button 
+              <Button
                 variant="outline"
-                onClick={() => open("https://discord.gg/tzY82KkS4H")} 
+                onClick={() => open("https://discord.gg/tzY82KkS4H")}
                 className="hover:text-primary"
               >
                 <FaDiscord />
@@ -93,10 +102,12 @@ const Topbar: React.FC = () => {
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button 
+              <Button
                 variant="outline"
-                onClick={() => open("https://github.com/kethakav/rainmeter-editor/issues")} 
-                
+                onClick={() =>
+                  open("https://github.com/kethakav/rainmeter-editor/issues")
+                }
+
                 className="hover:text-destructive"
               >
                 <FaBug />
@@ -109,7 +120,10 @@ const Topbar: React.FC = () => {
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="default" onClick={() => setIsExportModalOpen(true)}>
+              <Button
+                variant="default"
+                onClick={() => setIsExportModalOpen(true)}
+              >
                 Export
               </Button>
             </TooltipTrigger>
@@ -119,13 +133,13 @@ const Topbar: React.FC = () => {
           </Tooltip>
         </div>
       </div>
-      <ExportModal 
-        onExport={handleExport} 
-        open={isExportModalOpen} 
+      <ExportModal
+        onExport={handleExport}
+        open={isExportModalOpen}
         onOpenChange={setIsExportModalOpen}
       />
     </TooltipProvider>
-  )
-}
+  );
+};
 
 export default Topbar;

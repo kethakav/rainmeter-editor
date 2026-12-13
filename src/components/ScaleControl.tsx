@@ -1,13 +1,13 @@
-import React from 'react'
-import { Button } from '@/components/ui/button'
-import { Minus, Plus } from 'lucide-react'
+import React from "react";
+import { Button } from "@/components/ui/button";
+import { Minus, Plus } from "lucide-react";
 
 interface ScaleControlProps {
-  scale: number
-  onScaleChange: (newScale: number) => void
-  min?: number
-  max?: number
-  step?: number
+  scale: number;
+  onScaleChange: (newScale: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
 }
 
 const ScaleControl: React.FC<ScaleControlProps> = ({
@@ -18,14 +18,14 @@ const ScaleControl: React.FC<ScaleControlProps> = ({
   step = 25,
 }) => {
   const handleDecrease = () => {
-    const newScale = Math.max(min, scale - step)
-    onScaleChange(newScale)
-  }
+    const newScale = Math.max(min, scale - step);
+    onScaleChange(newScale);
+  };
 
   const handleIncrease = () => {
-    const newScale = Math.min(max, scale + step)
-    onScaleChange(newScale)
-  }
+    const newScale = Math.min(max, scale + step);
+    onScaleChange(newScale);
+  };
 
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-zinc-900 rounded-lg p-1 text-white">
@@ -38,9 +38,7 @@ const ScaleControl: React.FC<ScaleControlProps> = ({
       >
         <Minus className="h-4 w-4" />
       </Button>
-      <div className="w-16 text-center text-sm tabular-nums">
-        {scale}%
-      </div>
+      <div className="w-16 text-center text-sm tabular-nums">{scale}%</div>
       <Button
         variant="ghost"
         size="icon"
@@ -51,8 +49,7 @@ const ScaleControl: React.FC<ScaleControlProps> = ({
         <Plus className="h-4 w-4" />
       </Button>
     </div>
-  )
-}
+  );
+};
 
-export default ScaleControl
-
+export default ScaleControl;

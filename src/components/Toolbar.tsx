@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Button } from './ui/button';
+import React, { useState, useEffect } from "react";
+import { Button } from "./ui/button";
 import {
   Tooltip,
   TooltipContent,
@@ -12,12 +12,24 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { layerManager } from '@/services/LayerManager';
-import { CircleGauge, Image, Minus, MousePointer, Type, Square, Circle, Triangle, Slash, Shapes, ChevronDown } from 'lucide-react';
+import { layerManager } from "@/services/LayerManager";
+import {
+  CircleGauge,
+  Image,
+  Minus,
+  MousePointer,
+  Type,
+  Square,
+  Circle,
+  Triangle,
+  Slash,
+  Shapes,
+  ChevronDown,
+} from "lucide-react";
 
 const Toolbar: React.FC = () => {
-  const [selectedTool, setSelectedTool] = useState<string>('select');
-  const [selectedShapeType, setSelectedShapeType] = useState<string>('rect');
+  const [selectedTool, setSelectedTool] = useState<string>("select");
+  const [selectedShapeType, setSelectedShapeType] = useState<string>("rect");
 
   useEffect(() => {
     // Update the selected tool when it changes
@@ -35,40 +47,47 @@ const Toolbar: React.FC = () => {
   }, []);
 
   const handleSelectTool = () => {
-    layerManager.setActiveTool('select');
+    layerManager.setActiveTool("select");
   };
 
   const handleAddText = () => {
-    layerManager.setActiveTool('text');
+    layerManager.setActiveTool("text");
   };
 
   const handleAddImage = () => {
-    layerManager.setActiveTool('image');
+    layerManager.setActiveTool("image");
   };
 
   const handleAddRotator = () => {
-    layerManager.setActiveTool('rotator');
+    layerManager.setActiveTool("rotator");
   };
 
   const handleAddBar = () => {
-    layerManager.setActiveTool('bar');
+    layerManager.setActiveTool("bar");
   };
 
-  const handleAddShape = (shapeType: 'rect' | 'circle' | 'triangle' | 'line') => {
+  const handleAddShape = (
+    shapeType: "rect" | "circle" | "triangle" | "line",
+  ) => {
     setSelectedShapeType(shapeType);
     layerManager.setShapeSubType(shapeType);
-    layerManager.setActiveTool('shape');
+    layerManager.setActiveTool("shape");
   };
 
   const isSelected = (tool: string) => selectedTool === tool;
 
   const shapeIcon = () => {
     switch (selectedShapeType) {
-      case 'rect': return <Square className="w-4 h-4" />;
-      case 'circle': return <Circle className="w-4 h-4" />;
-      case 'triangle': return <Triangle className="w-4 h-4" />;
-      case 'line': return <Slash className="w-4 h-4" />;
-      default: return <Shapes className="w-4 h-4" />;
+      case "rect":
+        return <Square className="w-4 h-4" />;
+      case "circle":
+        return <Circle className="w-4 h-4" />;
+      case "triangle":
+        return <Triangle className="w-4 h-4" />;
+      case "line":
+        return <Slash className="w-4 h-4" />;
+      default:
+        return <Shapes className="w-4 h-4" />;
     }
   };
 
@@ -76,12 +95,11 @@ const Toolbar: React.FC = () => {
     <TooltipProvider>
       <div className="flex items-center justify-center fixed bottom-0 left-1/2 transform -translate-x-1/2 mb-4">
         <div className="h-14 w-fit bg-sidebar-accent border rounded-xl shadow-none flex items-center justify-between px-3">
-
           <div className="flex items-center justify-center space-x-2">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  variant={isSelected('select') ? 'default' : 'ghost'}
+                  variant={isSelected("select") ? "default" : "ghost"}
                   size="icon"
                   onClick={handleSelectTool}
                 >
@@ -98,7 +116,7 @@ const Toolbar: React.FC = () => {
               <TooltipTrigger asChild>
                 <Button
                   onClick={handleAddText}
-                  variant={isSelected('text') ? 'default' : 'ghost'}
+                  variant={isSelected("text") ? "default" : "ghost"}
                   size="icon"
                 >
                   <Type />
@@ -114,7 +132,7 @@ const Toolbar: React.FC = () => {
               <TooltipTrigger asChild>
                 <Button
                   onClick={handleAddImage}
-                  variant={isSelected('image') ? 'default' : 'ghost'}
+                  variant={isSelected("image") ? "default" : "ghost"}
                   size="icon"
                 >
                   <Image />
@@ -132,7 +150,7 @@ const Toolbar: React.FC = () => {
                 <TooltipTrigger asChild>
                   <DropdownMenuTrigger asChild>
                     <Button
-                      variant={isSelected('shape') ? 'default' : 'ghost'}
+                      variant={isSelected("shape") ? "default" : "ghost"}
                       className="gap-0.5 px-2"
                     >
                       {shapeIcon()}
@@ -145,16 +163,29 @@ const Toolbar: React.FC = () => {
                   <p>Shape Tool</p>
                 </TooltipContent>
               </Tooltip>
-              <DropdownMenuContent align="center" side="top" className="min-w-[140px]">
-                <DropdownMenuItem onClick={() => handleAddShape('rect')} className="gap-2 cursor-pointer">
+              <DropdownMenuContent
+                align="center"
+                side="top"
+                className="min-w-[140px]"
+              >
+                <DropdownMenuItem
+                  onClick={() => handleAddShape("rect")}
+                  className="gap-2 cursor-pointer"
+                >
                   <Square className="w-4 h-4" />
                   Rectangle
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleAddShape('circle')} className="gap-2 cursor-pointer">
+                <DropdownMenuItem
+                  onClick={() => handleAddShape("circle")}
+                  className="gap-2 cursor-pointer"
+                >
                   <Circle className="w-4 h-4" />
                   Circle
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleAddShape('triangle')} className="gap-2 cursor-pointer">
+                <DropdownMenuItem
+                  onClick={() => handleAddShape("triangle")}
+                  className="gap-2 cursor-pointer"
+                >
                   <Triangle className="w-4 h-4" />
                   Triangle
                 </DropdownMenuItem>
@@ -170,7 +201,7 @@ const Toolbar: React.FC = () => {
               <TooltipTrigger asChild>
                 <Button
                   onClick={handleAddRotator}
-                  variant={isSelected('rotator') ? 'default' : 'ghost'}
+                  variant={isSelected("rotator") ? "default" : "ghost"}
                   size="icon"
                 >
                   <CircleGauge />
@@ -185,7 +216,7 @@ const Toolbar: React.FC = () => {
               <TooltipTrigger asChild>
                 <Button
                   onClick={handleAddBar}
-                  variant={isSelected('bar') ? 'default' : 'ghost'}
+                  variant={isSelected("bar") ? "default" : "ghost"}
                   size="icon"
                 >
                   <Minus />

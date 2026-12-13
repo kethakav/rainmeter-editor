@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState } from "react";
 
 import {
   Sidebar,
@@ -6,14 +6,14 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarSeparator,
-} from "@/components/ui/sidebar"
+} from "@/components/ui/sidebar";
 import { checkForAppUpdates } from "@/services/CheckForAppUpdates";
 import { useToast } from "@/hooks/use-toast";
 import { handleCreateDirectory } from "@/services/ExportToINI";
-import { version as appVersion } from '../../package.json';
+import { version as appVersion } from "../../package.json";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { Button } from "./ui/button";
-import { Bug } from 'lucide-react';
+import { Bug } from "lucide-react";
 import { FaDiscord, FaReddit } from "react-icons/fa";
 import { useLayerContext } from "@/context/LayerContext";
 import ExportModal from "./ExportModal";
@@ -25,13 +25,12 @@ import BarLayerProperties from "./PropertiesSidebar/BarProperties";
 import ShapeLayerProperties from "./PropertiesSidebar/ShapeProperties";
 import { ModeToggle } from "./mode-toggle";
 
-
 export function SidebarRight({
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
   const { selectedLayer } = useLayerContext();
   const selectedLayerId = selectedLayer?.id;
-  const [version, setVersion] = useState('1.0.0'); // Add version state
+  const [version, setVersion] = useState("1.0.0"); // Add version state
   const v = appVersion;
 
   useEffect(() => {
@@ -45,7 +44,15 @@ export function SidebarRight({
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const { toast } = useToast();
 
-  const handleExport = async (metadata: { name: string; author: string; version: string; description: string }, allowScrollResize: boolean) => {
+  const handleExport = async (
+    metadata: {
+      name: string;
+      author: string;
+      version: string;
+      description: string;
+    },
+    allowScrollResize: boolean,
+  ) => {
     const success = await handleCreateDirectory(metadata, allowScrollResize);
 
     if (success) {
@@ -56,7 +63,8 @@ export function SidebarRight({
     } else {
       toast({
         title: "Export Failed",
-        description: "There was an error exporting your Rainmeter skin. Please try again. Most likely the skin already exists.",
+        description:
+          "There was an error exporting your Rainmeter skin. Please try again. Most likely the skin already exists.",
         variant: "destructive",
       });
     }
@@ -74,7 +82,11 @@ export function SidebarRight({
         <ModeToggle />
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button className="w-fit" variant="default" onClick={() => setIsExportModalOpen(true)}>
+            <Button
+              className="w-fit"
+              variant="default"
+              onClick={() => setIsExportModalOpen(true)}
+            >
               Export
             </Button>
           </TooltipTrigger>
@@ -85,22 +97,20 @@ export function SidebarRight({
       </SidebarHeader>
       <SidebarContent>
         {/* <DatePicker /> */}
-        {!selectedLayerId && (
-          <SkinProperties />
-        )}
-        {selectedLayerId && (selectedLayer.type === 'text') && (
+        {!selectedLayerId && <SkinProperties />}
+        {selectedLayerId && selectedLayer.type === "text" && (
           <TextLayerProperties />
         )}
-        {selectedLayerId && (selectedLayer.type === 'image') && (
+        {selectedLayerId && selectedLayer.type === "image" && (
           <ImageLayerProperties />
         )}
-        {selectedLayerId && (selectedLayer.type === 'rotator') && (
+        {selectedLayerId && selectedLayer.type === "rotator" && (
           <RotatorLayerProperties />
         )}
-        {selectedLayerId && (selectedLayer.type === 'bar') && (
+        {selectedLayerId && selectedLayer.type === "bar" && (
           <BarLayerProperties />
         )}
-        {selectedLayerId && (selectedLayer.type === 'shape') && (
+        {selectedLayerId && selectedLayer.type === "shape" && (
           <ShapeLayerProperties />
         )}
       </SidebarContent>
@@ -140,7 +150,9 @@ export function SidebarRight({
           <TooltipTrigger asChild>
             <Button
               variant="outline"
-              onClick={() => open("https://github.com/kethakav/rainmeter-editor/issues")}
+              onClick={() =>
+                open("https://github.com/kethakav/rainmeter-editor/issues")
+              }
 
               className="hover:text-destructive"
             >
@@ -158,5 +170,5 @@ export function SidebarRight({
         onOpenChange={setIsExportModalOpen}
       />
     </Sidebar>
-  )
+  );
 }

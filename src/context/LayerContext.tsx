@@ -1,5 +1,5 @@
 // src/context/LayerContext.tsx
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext } from "react";
 
 // Define the type for the Layer object (modify according to your layer structure)
 interface Layer {
@@ -37,7 +37,7 @@ export const LayerProvider: React.FC<LayerProviderProps> = ({ children }) => {
 export const useLayerContext = () => {
   const context = useContext(LayerContext);
   if (!context) {
-    throw new Error('useLayerContext must be used within a LayerProvider');
+    throw new Error("useLayerContext must be used within a LayerProvider");
   }
   return context;
 };

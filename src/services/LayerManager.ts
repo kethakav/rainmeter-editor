@@ -856,8 +856,8 @@ class LayerManager {
 
   // Accepts reordered layers array and updates the internal layers order
   public reorderLayers(newOrder: string[]): void {
-    this.layers = newOrder.map(
-      (id) => this.layers.find((layer) => layer.id === id)!,
+    this.layers = newOrder.map((id) =>
+      this.layers.find((layer) => layer.id === id)!,
     );
     this.notifyLayerChange(); // Notify subscribers about the updated order
   }

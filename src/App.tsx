@@ -1,7 +1,7 @@
-import Layout from './components/Layout'
+import Layout from "./components/Layout";
 import "./index.css";
-import { LayerProvider } from './context/LayerContext';
-import { ThemeProvider } from './components/theme-provider';
+import { LayerProvider } from "./context/LayerContext";
+import { ThemeProvider } from "./components/theme-provider";
 
 function App() {
   return (
@@ -10,7 +10,7 @@ function App() {
         <Layout />
       </LayerProvider>
     </ThemeProvider>
-  )
+  );
 }
 
-export default App
+export default App;

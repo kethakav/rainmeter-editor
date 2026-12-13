@@ -1,11 +1,11 @@
 // src/components/Layout.tsx
-import React from 'react'
-import CanvasRenderer from './CanvasRenderer'
-import Toolbar from './Toolbar'
-import { Toaster } from './ui/toaster'
-import { SidebarInset, SidebarProvider } from './ui/sidebar'
-import SidebarLeft from './sidebar-left'
-import { SidebarRight } from './sidebar-right'
+import React from "react";
+import CanvasRenderer from "./CanvasRenderer";
+import Toolbar from "./Toolbar";
+import { Toaster } from "./ui/toaster";
+import { SidebarInset, SidebarProvider } from "./ui/sidebar";
+import SidebarLeft from "./sidebar-left";
+import { SidebarRight } from "./sidebar-right";
 // Test comment
 
 const Layout: React.FC = () => {
@@ -24,7 +24,7 @@ const Layout: React.FC = () => {
     //   <div className="flex flex-col flex-1 overflow-hidden">
     //   <SidebarProvider>
     //     <div className="relative flex-1 overflow-hidden">
-          
+
     //         <div className="absolute left-0 z-10">
     //           <Toolbar />
     //           <LayersSidebar />
@@ -37,13 +37,13 @@ const Layout: React.FC = () => {
     //           <PropertiesSidebar />
     //         </div> */}
     //         <AppSidebar />
-          
+
     //     </div>
     //     </SidebarProvider>
     //     <Toaster />
     //   </div>
     // </div>
-  )
-}
+  );
+};
 
-export default Layout
+export default Layout;

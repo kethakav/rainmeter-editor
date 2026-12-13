@@ -16,4 +16,4 @@ Thank you for your interest in contributing!
 
 ## Reporting Issues
 
-- Use GitHub Issues for bugs and feature requests. 
+- Use GitHub Issues for bugs and feature requests.

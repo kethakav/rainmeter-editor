@@ -24,7 +24,7 @@ export async function checkForAppUpdates(onUserClick: boolean) {
           kind: "info",
           okLabel: "Update",
           cancelLabel: "Cancel",
-        }
+        },
       );
 
       if (yes) {

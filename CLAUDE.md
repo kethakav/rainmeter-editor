@@ -30,36 +30,43 @@ There is no linter yet. `npm run dev` alone runs in a browser, but Tauri APIs (`
 - `src-tauri/src/main.rs` — the real entry point; commands `create_directory`, `copy_file`, `save_file_content`. `lib.rs` is unused template code, but Cargo.toml's `[lib]` points at it, so leave it unless you also edit Cargo.toml.
 
 ### Layer types
+
 `text`, `shape` (rect/circle/triangle/line), `image`, `rotator`, `bar` (`LayerType` enum in LayerManager).
 
 ### Adding a new measure
+
 1. Add the option to the relevant panel's measure dropdown (e.g. `PropertiesSidebar/TextProperties.tsx`).
 2. Add a branch for the same string ID in `SkinIniBuilder.ts` that emits the `[Measure...]` section and the meter.
 3. Handle any canvas preview text in `LayerManager.ts` if the layer shows sample text.
 4. Add the ID to the measure list in `SkinIniBuilder.test.ts` and run `npm test -- -u`.
-Keep the string IDs identical across all files.
+   Keep the string IDs identical across all files.
 
 ## Export snapshot tests
+
 `src/services/SkinIniBuilder.test.ts` feeds stub layers (plain objects with only the Fabric fields the exporter reads) to `buildSkinIni` and compares against `src/services/__snapshots__/*.ini`. A failing snapshot means exported skins changed: if intended, update with `npm test -- -u` and review the `.ini` diff; if not, it's a regression.
 
 ## Rainmeter export conventions
+
 - Coordinates are relative to the skin background group and written as `(x * #Scale#)`.
 - Fabric angles are degrees; Rainmeter `Angle` is radians.
 - Colors are `R,G,B,A` (see `hexToRgb`, which folds in opacity).
 
 ## Releases (owner does this; don't tag or push without asking)
+
 1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` (keep them equal).
 2. Replace `RELEASE_NOTES.md` with this release's notes only (it's overwritten each release, not a changelog). Its whole text becomes the GitHub release body and `update.body`, shown as plain text in a native dialog (`CheckForAppUpdates.ts`: `Release notes: ${update.body}`). So: no markdown headings, links or bold (shown literally); one short user-facing line per change, starting with `- `; plain words, no file or code names; keep it to ~5 lines so the dialog stays small.
 3. In `CHANGELOG.md`, rename `## Unreleased` to `## [x.y.z] - YYYY-MM-DD (hash)` and start a new empty `## Unreleased`.
 4. Push a `vX.Y.Z` tag. `.github/workflows/release.yml` builds, signs (secrets `TAURI_SIGNING_PRIVATE_KEY*`), and publishes `latest.json` for the updater.
-Don't change the updater endpoint/pubkey in `tauri.conf.json`.
+   Don't change the updater endpoint/pubkey in `tauri.conf.json`.
 
 ## Changelog and debugging regressions
+
 - Every change that alters behavior, build, CI or dependencies adds one line under `## Unreleased` in `CHANGELOG.md`, in the same commit: `- [area] what changed`. Rules and area tags are at the top of that file.
 - To find when something broke: read `CHANGELOG.md` (small) before `git log`, pick candidate entries by area, then `git show <hash>`. Use `git bisect` with `npm test` once an export regression has a failing snapshot.
 - CI (`.github/workflows/ci.yml`) runs `npm run check` on pushes to main and on PRs. Check a red run with `gh run list` / `gh run view --log-failed`.
 
 ## Conventions
+
 - Path alias `@/` → `src/`.
 - New UI primitives come from shadcn (`components.json`); don't hand-edit `src/components/ui` unless needed.
 - Work on a branch, not `main`.

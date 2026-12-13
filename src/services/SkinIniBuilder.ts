@@ -271,7 +271,6 @@ export function buildSkinIni(
 
   exporter.properties.allowScrollResize = allowScrollResize;
 
-
   const fontsToCopy = new Set<string>(); // To track fonts to copy
   const imagesToCopy: string[] = []; // To track images to copy
 

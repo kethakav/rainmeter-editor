@@ -139,7 +139,10 @@ function shapeLayer(
     imageSrc: "",
     properties: [{ property: "shapeType", value: shapeType }],
     // Shapes use originX/Y "center", so left/top is the center point.
-    fabricObject: { ...obj, getCenterPoint: () => ({ x: obj.left, y: obj.top }) },
+    fabricObject: {
+      ...obj,
+      getCenterPoint: () => ({ x: obj.left, y: obj.top }),
+    },
   };
 }
 
@@ -187,13 +190,35 @@ describe("buildSkinIni", () => {
 
   it("exports every text measure", async () => {
     const measures = [
-      "date-yyyy-mm-dd", "date-mm-dd-yy", "date-month-number", "date-month-full",
-      "date-month-short", "date-day-number", "date-day-full", "date-day-short",
-      "date-year-short", "date-year-full", "time-hour-minute-24",
-      "time-hour-minute-12", "time-hour-24", "time-hour-12", "time-minute",
-      "time-second", "time-am-pm", "cpu-average", "cpu-core-1", "cpu-core-2",
-      "cpu-core-3", "cpu-core-4", "cpu-core-5", "cpu-core-6", "cpu-core-7",
-      "cpu-core-8", "disk-c-label", "disk-c-total-space", "disk-c-free-space",
+      "date-yyyy-mm-dd",
+      "date-mm-dd-yy",
+      "date-month-number",
+      "date-month-full",
+      "date-month-short",
+      "date-day-number",
+      "date-day-full",
+      "date-day-short",
+      "date-year-short",
+      "date-year-full",
+      "time-hour-minute-24",
+      "time-hour-minute-12",
+      "time-hour-24",
+      "time-hour-12",
+      "time-minute",
+      "time-second",
+      "time-am-pm",
+      "cpu-average",
+      "cpu-core-1",
+      "cpu-core-2",
+      "cpu-core-3",
+      "cpu-core-4",
+      "cpu-core-5",
+      "cpu-core-6",
+      "cpu-core-7",
+      "cpu-core-8",
+      "disk-c-label",
+      "disk-c-total-space",
+      "disk-c-free-space",
       "disk-c-used-space",
     ];
     const layers = measures.map((m, i) =>
@@ -237,10 +262,18 @@ describe("buildSkinIni", () => {
 
   it("exports every rotator measure", async () => {
     const measures = [
-      "rotator-time-second", "rotator-time-minute", "rotator-time-hour",
-      "rotator-cpu-average", "rotator-cpu-core-1", "rotator-cpu-core-2",
-      "rotator-cpu-core-3", "rotator-cpu-core-4", "rotator-cpu-core-5",
-      "rotator-cpu-core-6", "rotator-cpu-core-7", "rotator-cpu-core-8",
+      "rotator-time-second",
+      "rotator-time-minute",
+      "rotator-time-hour",
+      "rotator-cpu-average",
+      "rotator-cpu-core-1",
+      "rotator-cpu-core-2",
+      "rotator-cpu-core-3",
+      "rotator-cpu-core-4",
+      "rotator-cpu-core-5",
+      "rotator-cpu-core-6",
+      "rotator-cpu-core-7",
+      "rotator-cpu-core-8",
       "rotator-disk-c-usage",
     ];
     const layers = measures.map((m, i) => rotatorLayer(`Rotator${i}`, m));

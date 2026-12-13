@@ -1,5 +1,5 @@
 // src/services/CanvasManager.ts
-import { Canvas, FabricText } from 'fabric';
+import { Canvas, FabricText } from "fabric";
 
 class CanvasManager {
   private static instance: CanvasManager | null = null;
