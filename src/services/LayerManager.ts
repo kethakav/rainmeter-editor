@@ -794,8 +794,41 @@ class LayerManager {
 
         // Render canvas
         this.canvas.renderAll();
+        this.notifyLayerChange();
       }
     }
+  }
+
+  // Layers behind the current canvas selection (one object or a multi-selection)
+  public getSelectedLayers(): LayerConfig[] {
+    const active = this.canvas?.getActiveObjects() ?? [];
+    return this.layers.filter((layer) => active.includes(layer.fabricObject));
+  }
+
+  public removeSelectedLayers(): void {
+    const selected = this.getSelectedLayers();
+    if (!this.canvas || selected.length === 0) return;
+    // Drop the selection first so grouped objects go back to canvas coordinates
+    this.canvas.discardActiveObject();
+    selected.forEach((layer) => this.removeLayer(layer.id));
+  }
+
+  // Move the selected layers by (dx, dy) canvas pixels
+  public nudgeSelectedLayers(dx: number, dy: number): void {
+    const canvas = this.canvas;
+    const active = canvas?.getActiveObject();
+    const selected = this.getSelectedLayers();
+    if (!canvas || !active || selected.length === 0) return;
+
+    active.set({ left: active.left + dx, top: active.top + dy });
+    active.setCoords();
+    selected.forEach(({ UIElements }) => {
+      UIElements.set({ left: UIElements.left + dx, top: UIElements.top + dy });
+      UIElements.setCoords();
+    });
+    canvas.renderAll();
+    // Property panels refresh on object:modified
+    canvas.fire("object:modified", { target: active } as never);
   }
 
   public getSelectedLayerId(): string | null {

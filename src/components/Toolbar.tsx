@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { layerManager } from "@/services/LayerManager";
+import { TOOL_SHORTCUTS } from "@/services/keyboardShortcuts";
 import {
   CircleGauge,
   Image,
@@ -93,7 +94,7 @@ const Toolbar: React.FC = () => {
 
   return (
     <TooltipProvider>
-      <div className="flex items-center justify-center fixed bottom-0 left-1/2 transform -translate-x-1/2 mb-4">
+      <div className="flex items-center justify-center">
         <div className="h-14 w-fit bg-sidebar-accent border rounded-xl shadow-none flex items-center justify-between px-3">
           <div className="flex items-center justify-center space-x-2">
             <Tooltip>
@@ -108,7 +109,7 @@ const Toolbar: React.FC = () => {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Select Tool</p>
+                <p>Select Tool ({TOOL_SHORTCUTS.select})</p>
               </TooltipContent>
             </Tooltip>
 
@@ -124,7 +125,7 @@ const Toolbar: React.FC = () => {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Text Tool</p>
+                <p>Text Tool ({TOOL_SHORTCUTS.text})</p>
               </TooltipContent>
             </Tooltip>
 
@@ -140,7 +141,7 @@ const Toolbar: React.FC = () => {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Image Tool</p>
+                <p>Image Tool ({TOOL_SHORTCUTS.image})</p>
               </TooltipContent>
             </Tooltip>
 
@@ -160,7 +161,7 @@ const Toolbar: React.FC = () => {
                   </DropdownMenuTrigger>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>Shape Tool</p>
+                  <p>Shape Tool ({TOOL_SHORTCUTS.shape})</p>
                 </TooltipContent>
               </Tooltip>
               <DropdownMenuContent
@@ -209,7 +210,7 @@ const Toolbar: React.FC = () => {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Rotator Tool</p>
+                <p>Rotator Tool ({TOOL_SHORTCUTS.rotator})</p>
               </TooltipContent>
             </Tooltip>
             <Tooltip>
@@ -224,7 +225,7 @@ const Toolbar: React.FC = () => {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Bar Tool</p>
+                <p>Bar Tool ({TOOL_SHORTCUTS.bar})</p>
               </TooltipContent>
             </Tooltip>
           </div>
