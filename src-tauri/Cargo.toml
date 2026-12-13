@@ -2,17 +2,10 @@
 name = "rainmeter-editor"
 version = "0.3.1"
 description = "A GUI based editor for creating rainmeter skins"
-authors = ["you"]
+authors = ["kethakav"]
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
-
-[lib]
-# The `_lib` suffix may seem redundant but it is necessary
-# to make the lib name unique and wouldn't conflict with the bin name.
-# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "raindrops_v3_react_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -24,10 +17,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-fs = "2"
 tauri-plugin-dialog = "2"
-walkdir = "2.4"
-zip = "0.6"
-rust-ini = "0.21"
-image = { version = "0.24", features = ["bmp"] }
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 
