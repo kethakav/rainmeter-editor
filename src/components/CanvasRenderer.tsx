@@ -170,8 +170,24 @@ const CanvasRenderer: React.FC = () => {
       canvas.renderAll();
       layerManager.setSkinBackground();
 
+      // Clicking empty canvas or the skin background shows the skin (background) properties
+      const selectBackground = () => {
+        setSelectedLayer(null);
+        layerManager.getLayers().forEach((l) => {
+          l.UIElements?.set({ visible: false });
+        });
+        canvas.requestRenderAll();
+      };
+
       const handleSelectionEvent = (event: any) => {
         if (!event.selected) return;
+        if (
+          event.selected.length === 1 &&
+          event.selected[0] === layerManager.getSkinBackground()
+        ) {
+          selectBackground();
+          return;
+        }
         if (event.selected.length > 1) {
           const obj = canvas.getActiveObject();
           if (obj) {
@@ -261,16 +277,17 @@ const CanvasRenderer: React.FC = () => {
             targetInfo && "target" in targetInfo
               ? targetInfo.target
               : targetInfo;
-          if (target) {
+          if (!target || target === layerManager.getSkinBackground()) {
+            // Keep the skin background active (so it can still be dragged); clear anything else
+            if (!target) canvas.discardActiveObject();
+            selectBackground();
+          } else {
             const layer = layerManager
               .getLayers()
               .find((layer) => layer.fabricObject === target);
             if (layer) {
               setSelectedLayer(layer);
             }
-          } else {
-            canvas.discardActiveObject();
-            setSelectedLayer(null);
           }
         } else {
           layerManager.addLayerWithMouse(pointer.x, pointer.y);
@@ -428,6 +445,7 @@ const CanvasRenderer: React.FC = () => {
 
       canvas.on("selection:created", handleSelectionEvent);
       canvas.on("selection:updated", handleSelectionEvent);
+      canvas.on("selection:cleared", selectBackground);
       canvas.on("mouse:down", handleMouseDown);
       canvas.on("mouse:move", handleMouseMove);
       canvas.on("mouse:up", handleMouseUp);
@@ -437,6 +455,7 @@ const CanvasRenderer: React.FC = () => {
       return () => {
         canvas.off("selection:created", handleSelectionEvent);
         canvas.off("selection:updated", handleSelectionEvent);
+        canvas.off("selection:cleared", selectBackground);
         canvas.off("mouse:down", handleMouseDown);
         canvas.off("mouse:move", handleMouseMove);
         canvas.off("mouse:up", handleMouseUp);

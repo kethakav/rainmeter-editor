@@ -1,0 +1,2 @@
+- Clicking anywhere on the canvas background now opens the background properties
+- Selection handles are hidden when you click away from a layer
