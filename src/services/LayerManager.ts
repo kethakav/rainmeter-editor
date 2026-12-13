@@ -130,6 +130,7 @@ class LayerManager {
       this.canvas.add(backgroundGroup);
       this.canvas.renderAll();
       this.markSaved(); // An empty new project has nothing to lose.
+      this.notifyProjectReset();
     }
   }
 
@@ -955,6 +956,17 @@ class LayerManager {
   /** JSON of the last saved/loaded state; null until the first baseline. */
   private savedSnapshot: string | null = null;
 
+  /** Called when the editor starts a new project or opens one (not on undo). */
+  private projectResetListeners: (() => void)[] = [];
+
+  public subscribeToProjectReset(listener: () => void) {
+    this.projectResetListeners.push(listener);
+  }
+
+  private notifyProjectReset() {
+    this.projectResetListeners.forEach((listener) => listener());
+  }
+
   /** Serialize the whole editor state (see ProjectSerializer). */
   public getProjectSnapshot(): ProjectFile {
     const canvas = this.canvas;
@@ -1012,7 +1024,12 @@ class LayerManager {
    * Replace the current project. All objects are rebuilt before anything is
    * cleared, so a project that fails to load leaves the canvas as it was.
    */
-  public async loadProject(project: ProjectFile) {
+  public async loadProject(
+    project: ProjectFile,
+    // Undo/redo restore a state of the same project: keep the saved baseline
+    // (so unsaved-changes checks stay right) and the undo history.
+    { isUndoStep = false }: { isUndoStep?: boolean } = {},
+  ) {
     const canvas = this.canvas;
     if (!canvas) throw new Error("The canvas is not ready yet.");
 
@@ -1056,7 +1073,10 @@ class LayerManager {
     canvas.discardActiveObject();
     canvas.requestRenderAll();
     this.notifyListeners();
-    this.markSaved();
+    if (!isUndoStep) {
+      this.markSaved();
+      this.notifyProjectReset();
+    }
   }
 
   private applySkinBackground(bg: SavedBackground) {

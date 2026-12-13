@@ -1,8 +1,9 @@
-// Editor-wide keyboard shortcuts (tools, delete, nudge, save/open). Called
+// Editor-wide keyboard shortcuts (tools, delete, nudge, undo, save/open). Called
 // from the window keydown listener in CanvasRenderer.
 import type { IText } from "fabric";
 import { layerManager } from "./LayerManager";
 import { openProjectAction, saveProjectAction } from "./projectActions";
+import { redo, undo } from "./undoRedo";
 
 // Single-key tool shortcuts. Also shown in the toolbar tooltips.
 export const TOOL_SHORTCUTS: Record<string, string> = {
@@ -52,7 +53,21 @@ export function handleEditorShortcut(e: KeyboardEvent): boolean {
     }
   }
 
+  // In a text field, Ctrl+Z stays the field's own text undo.
   if (isTypingTarget(e)) return false;
+
+  if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+    const key = e.key.toLowerCase();
+    if (key === "z" && !e.shiftKey) {
+      void undo();
+      return true;
+    }
+    if ((key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey)) {
+      void redo();
+      return true;
+    }
+  }
+
   const canvas = layerManager.getCanvas();
   const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
 

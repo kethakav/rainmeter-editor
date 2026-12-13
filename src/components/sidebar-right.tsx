@@ -23,6 +23,7 @@ import RotatorLayerProperties from "./PropertiesSidebar/RotatorProperties";
 import BarLayerProperties from "./PropertiesSidebar/BarProperties";
 import ShapeLayerProperties from "./PropertiesSidebar/ShapeProperties";
 import { ModeToggle } from "./mode-toggle";
+import UndoRedoButtons from "./UndoRedoButtons";
 
 export function SidebarRight({
   ...props
@@ -73,20 +74,23 @@ export function SidebarRight({
       <SidebarHeader className="h-fit flex flex-row justify-between border-b border-sidebar-border">
         {/* <NavUser user={data.user} /> */}
         <ModeToggle />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              className="w-fit"
-              variant="default"
-              onClick={() => setIsExportModalOpen(true)}
-            >
-              Export
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            <p>Export Skin</p>
-          </TooltipContent>
-        </Tooltip>
+        <div className="flex items-center gap-2">
+          <UndoRedoButtons />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                className="w-fit"
+                variant="default"
+                onClick={() => setIsExportModalOpen(true)}
+              >
+                Export
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Export Skin</p>
+            </TooltipContent>
+          </Tooltip>
+        </div>
       </SidebarHeader>
       <SidebarContent>
         {/* <DatePicker /> */}
