@@ -618,9 +618,14 @@ class LayerManager {
   async addBarLayer(x: number, y: number) {
     if (this.canvas) {
       try {
+        // Fabric 7 defaults to a center origin. The bar must be anchored at
+        // its top-left: the foreground fills from the left edge of the
+        // background, and the exporter reads the group's left/top as X/Y.
         const background = new Rect({
           left: x,
           top: y,
+          originX: "left",
+          originY: "top",
           width: 200,
           height: 50,
           fill: "#000000",
@@ -629,12 +634,16 @@ class LayerManager {
         const foreground = new Rect({
           left: x,
           top: y,
+          originX: "left",
+          originY: "top",
           width: 150,
           height: 50,
           fill: "#FFA500",
           hasControls: false,
         });
         const bar = new Group([background, foreground], {
+          originX: "left",
+          originY: "top",
           centeredScaling: true,
           centeredRotation: true,
           hasControls: false,
