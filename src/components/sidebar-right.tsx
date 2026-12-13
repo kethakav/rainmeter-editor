@@ -9,7 +9,8 @@ import {
 } from "@/components/ui/sidebar";
 import { checkForAppUpdates } from "@/services/CheckForAppUpdates";
 import { useToast } from "@/hooks/use-toast";
-import { handleCreateDirectory } from "@/services/ExportToINI";
+import { exportSkinToFolder } from "@/services/ExportToINI";
+import type { SkinMetadata } from "@/services/SkinIniBuilder";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { Button } from "./ui/button";
 import { Bug } from "lucide-react";
@@ -38,31 +39,26 @@ export function SidebarRight({
   const { toast } = useToast();
 
   const handleExport = async (
-    metadata: {
-      name: string;
-      author: string;
-      version: string;
-      description: string;
-    },
+    metadata: SkinMetadata,
     allowScrollResize: boolean,
   ) => {
-    const success = await handleCreateDirectory(metadata, allowScrollResize);
-
-    if (success) {
+    try {
+      const result = await exportSkinToFolder(metadata, allowScrollResize);
+      if (result.status === "cancelled") return false;
       toast({
-        title: "Export Successful",
-        description: "Your Rainmeter skin has been exported successfully.",
+        title: "Skin exported",
+        description: `Saved to ${result.path}. In Rainmeter, choose Refresh all, then load it from Manage.`,
       });
-    } else {
+      return true;
+    } catch (error) {
+      console.error("Export failed:", error);
       toast({
-        title: "Export Failed",
-        description:
-          "There was an error exporting your Rainmeter skin. Please try again. Most likely the skin already exists.",
+        title: "Export failed",
+        description: error instanceof Error ? error.message : String(error),
         variant: "destructive",
       });
+      return false;
     }
-
-    return success;
   };
   return (
     <Sidebar

@@ -2,7 +2,7 @@
 
 // import * as React from "react"
 import { useEffect, useState } from "react";
-import { Import, Save, User } from "lucide-react";
+import { Import, Save } from "lucide-react";
 
 // import { NavFavorites } from "@/components/nav-favorites"
 // import { NavMain } from "@/components/nav-main"
@@ -12,7 +12,6 @@ import { Import, Save, User } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
@@ -269,18 +268,6 @@ const SidebarLeft: React.FC = () => {
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
-      {/* <SidebarRail /> */}
-      <SidebarSeparator className="mx-0" />
-      <SidebarFooter>
-        {/* placeholder for account with avatar */}
-        <div className="flex items-center p-2 space-x-4">
-          <User style={{ width: "18px" }} /> {/* Placeholder for user avatar */}
-          <span className="text-xs font-semibold">
-            Account (Coming Soon)
-          </span>{" "}
-          {/* Placeholder for username */}
-        </div>
-      </SidebarFooter>
     </Sidebar>
   );
 };
