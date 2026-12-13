@@ -76,4 +76,4 @@ To bridge the gap between your editor and Rainmeter's full potential, I recommen
 ### Priority 4: Editor UX Improvements
 
 8. **Grouping**: Allow users to group multiple elements together in the canvas so they can move them as a single unit (exports with `Group=MyGroup` in Rainmeter).
-9. **Project Saving/Loading**: The left sidebar shows this is "Coming Soon." Implementing local JSON serialization of the Fabric canvas to save and load `.rmproj` files would be highly beneficial.
+9. ~~**Project Saving/Loading**~~: Done. Save Project / Import Project (Ctrl+S / Ctrl+O) save and open `.rmproj` files; see `docs/project-format.md`. Follow-ups: copy images next to the project (relative paths) so projects can move between machines, and undo/redo on top of the same snapshot.

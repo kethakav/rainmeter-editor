@@ -1,7 +1,8 @@
-// Editor-wide keyboard shortcuts (tools, delete, nudge). Called from the
-// window keydown listener in CanvasRenderer.
+// Editor-wide keyboard shortcuts (tools, delete, nudge, save/open). Called
+// from the window keydown listener in CanvasRenderer.
 import type { IText } from "fabric";
 import { layerManager } from "./LayerManager";
+import { openProjectAction, saveProjectAction } from "./projectActions";
 
 // Single-key tool shortcuts. Also shown in the toolbar tooltips.
 export const TOOL_SHORTCUTS: Record<string, string> = {
@@ -38,6 +39,19 @@ export function isTypingTarget(e: KeyboardEvent): boolean {
 
 // Handles the shortcut if `e` is one. Returns true when it was handled.
 export function handleEditorShortcut(e: KeyboardEvent): boolean {
+  // Ctrl+S / Ctrl+O work even while typing in a field, like in other editors.
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+    const key = e.key.toLowerCase();
+    if (key === "s") {
+      void saveProjectAction();
+      return true;
+    }
+    if (key === "o") {
+      void openProjectAction();
+      return true;
+    }
+  }
+
   if (isTypingTarget(e)) return false;
   const canvas = layerManager.getCanvas();
   const hasModifier = e.ctrlKey || e.metaKey || e.altKey;

@@ -25,6 +25,12 @@ export function installTauriBrowserMock() {
       case "plugin:path|join":
         return (args.paths as string[]).join("\\") as never;
 
+      // @tauri-apps/api/event (window close guard)
+      case "plugin:event|listen":
+        return 1 as never;
+      case "plugin:event|unlisten":
+        return null as never;
+
       // @tauri-apps/plugin-fs
       case "plugin:fs|read_dir":
         return [] as never;
@@ -37,6 +43,7 @@ export function installTauriBrowserMock() {
 
       // @tauri-apps/plugin-dialog: behave as if the user cancelled
       case "plugin:dialog|open":
+      case "plugin:dialog|save":
         return null as never;
       case "plugin:dialog|ask":
       case "plugin:dialog|confirm":

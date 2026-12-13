@@ -45,6 +45,10 @@ import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { Type, Image, Gauge, Minus, Trash, Square } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { version } from "../../package.json";
+import {
+  openProjectAction,
+  saveProjectAction,
+} from "@/services/projectActions";
 
 interface Layer {
   id: string;
@@ -182,6 +186,7 @@ const SidebarLeft: React.FC = () => {
   const handleDeleteLayer = () => {
     setLayers(layerManager.getLayers().reverse());
   };
+
   return (
     <Sidebar>
       <SidebarHeader>
@@ -211,23 +216,25 @@ const SidebarLeft: React.FC = () => {
         <SidebarSeparator className="mx-0" />
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton>
+            <SidebarMenuButton
+              onClick={saveProjectAction}
+              tooltip="Save the project to a .rmproj file (Ctrl+S)"
+            >
               <span>
                 <Save style={{ width: "18px" }} />
               </span>
-              <span className="text-xs font-semibold">
-                Save Project (Coming Soon)
-              </span>
+              <span className="text-xs font-semibold">Save Project</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton>
+            <SidebarMenuButton
+              onClick={openProjectAction}
+              tooltip="Open a .rmproj project file (Ctrl+O)"
+            >
               <span>
                 <Import style={{ width: "18px" }} />
               </span>
-              <span className="text-xs font-semibold">
-                Import Project (Coming Soon)
-              </span>
+              <span className="text-xs font-semibold">Import Project</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
