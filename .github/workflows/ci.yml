@@ -1,6 +1,7 @@
 name: CI
 
-# Runs `npm run check` (typecheck + Vite build + tests + cargo check) on every
+# Runs `npm run check` (typecheck, Vite build, ESLint, Prettier check, tests,
+# cargo check) on every
 # push to main and every pull request. Releases are handled by release.yml.
 on:
   push:
@@ -42,5 +43,5 @@ jobs:
 
       # Order matters: cargo check needs dist/ from the Vite build
       # (tauri::generate_context! embeds the frontend).
-      - name: Typecheck, build, test, cargo check
+      - name: Typecheck, build, lint, format check, test, cargo check
         run: npm run check

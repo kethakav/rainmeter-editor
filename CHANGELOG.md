@@ -14,6 +14,9 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [build] Add ESLint 9 and Prettier; `lint`, `format`, `format:check` scripts; `check` and CI now include lint and format check (f21a8c1)
+- [build] Fix lint errors: stray `console.log;` in export, `var` in canvas moving handler, case-block `const` in updater (f21a8c1)
+- [build] Reformat codebase with Prettier, formatting only, in `.git-blame-ignore-revs` (33532d5)
 - [ci] Add `ci.yml`: runs `npm run check` on Windows for pushes to main and PRs
 - [docs] Add this changelog and the rules for keeping it
 - [export] Split pure INI generation into `SkinIniBuilder.ts` (`buildSkinIni`); `ExportToINI.ts` keeps file I/O. Output unchanged (71449a9)

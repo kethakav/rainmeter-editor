@@ -11,9 +11,9 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 - `npm run build` — typecheck + Vite production build
 - `npm test` — Vitest (INI export snapshot tests); `npm run test:watch` while iterating
 - `npm run check:rust` — `cargo check` on `src-tauri`
-- `npm run check` — build + tests + Rust check (run before declaring work done)
-
-There is no linter yet. `npm run dev` alone runs in a browser, but Tauri APIs (`@tauri-apps/*`: fs, dialog, path, convertFileSrc) fail there.
+- `npm run lint` / `npm run lint:fix` — ESLint (0 errors required; warnings are existing debt)
+- `npm run format` / `npm run format:check` — Prettier
+- `npm run check` — build + lint + format check + tests + Rust check (run before declaring work done; CI runs the same) `npm run dev` alone runs in a browser, but Tauri APIs (`@tauri-apps/*`: fs, dialog, path, convertFileSrc) fail there.
 
 ## Architecture
 
@@ -68,6 +68,8 @@ There is no linter yet. `npm run dev` alone runs in a browser, but Tauri APIs (`
 ## Conventions
 
 - Path alias `@/` → `src/`.
+- Run `npm run format` before committing. `src/components/ui` and `src/hooks/use-toast.ts` are shadcn-generated and excluded from ESLint and Prettier.
+- Formatting-only commits go in `.git-blame-ignore-revs`.
 - New UI primitives come from shadcn (`components.json`); don't hand-edit `src/components/ui` unless needed.
 - Work on a branch, not `main`.
 - Roadmap / feature ideas: `docs/roadmap.md`.
