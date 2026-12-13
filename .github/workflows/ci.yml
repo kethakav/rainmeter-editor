@@ -1,0 +1,46 @@
+name: CI
+
+# Runs `npm run check` (typecheck + Vite build + tests + cargo check) on every
+# push to main and every pull request. Releases are handled by release.yml.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # Windows to match the release build (Rainmeter and the app are Windows-only).
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Order matters: cargo check needs dist/ from the Vite build
+      # (tauri::generate_context! embeds the frontend).
+      - name: Typecheck, build, test, cargo check
+        run: npm run check

@@ -1,0 +1,80 @@
+# Changelog
+
+What changed, when, and in which commit, newest first. Use it to find when a
+behavior changed: scan the area tags, then `git show <hash>`.
+
+- Format: `- [area] what changed (hash)`. Areas: `canvas`, `layers`, `text`,
+  `fonts`, `image`, `rotator`, `bar`, `shape`, `export`, `ui`, `updater`,
+  `backend`, `build`, `ci`, `deps`, `docs`, `tests`.
+- New entries go under **Unreleased** in the same commit as the change, without
+  a hash (find it later with `git log -L '/<text>/,+1:CHANGELOG.md'` or
+  `git blame CHANGELOG.md`).
+- On release, rename **Unreleased** to `## [x.y.z] - YYYY-MM-DD (tag commit)`.
+- User-facing text for the update dialog goes in `RELEASE_NOTES.md`, not here.
+
+## Unreleased
+
+- [ci] Add `ci.yml`: runs `npm run check` on Windows for pushes to main and PRs
+- [docs] Add this changelog and the rules for keeping it
+- [export] Split pure INI generation into `SkinIniBuilder.ts` (`buildSkinIni`); `ExportToINI.ts` keeps file I/O. Output unchanged (71449a9)
+- [tests] Add Vitest and `.ini` file snapshots for every measure, layer and shape type (71449a9)
+- [updater] Release notes start on their own line in the update dialog (71449a9)
+- [build] Add `typecheck`, `test`, `check:rust`, `check` scripts; remove unused `react-beautiful-dnd` (4eed0b8, 71449a9)
+- [docs] Add `CLAUDE.md`; move `analysis_results.md` to `docs/roadmap.md` (4eed0b8)
+- [build] Remove dead code: old `PropertiesSidebar.tsx`, stray `src/main.rs`, `src-tauri/2`, `removedcss.txt`, manual test components (4eed0b8)
+
+## [0.3.1] - 2026-12-13 (1487deb)
+
+- [canvas] Clicking the canvas background opens the skin background properties (1487deb)
+- [canvas] Selection handles hide when clicking away from a layer (1487deb)
+
+## [0.3.0] - 2026-09-27 (c560da0)
+
+- [fonts] Fix font name/family detection and local font caching (`getFontName.ts`, `LocalFontManager.ts`) (4b2a92a)
+- [layers] LayerManager rework for font handling (4b2a92a)
+
+## [0.2.9] - 2026-09-26 (ddf6fcf)
+
+- [canvas] Fix canvas rendering after the Fabric.js version upgrade (ddf6fcf)
+- [fonts] Fix custom font loading; rework `FontPreload`, `LocalFontManager`, `singleFontLoad` (03d7652)
+- [export] Large ExportToINI rewrite alongside the font fixes (03d7652)
+
+## 2026-04-19 (untagged)
+
+- [deps] Dependabot bumps: vite 7.3.2, picomatch, yaml 2.8.3, brace-expansion 2.1.0, glob 10.5.0, bytes 1.11.1, time 0.3.47 (merge commits 4a596dc..e8ce847)
+
+## [0.2.8] - 2026-04-14 (60d6727)
+
+- [canvas] Zoom in the editor (`ZoomControl`) (9496ee7)
+- [ci] Release workflow fixes (b1e6b5b, eea4276, 950d983)
+
+## [0.2.7] - 2026-04-14 (a4e27b0)
+
+- [shape] Shape tool: rectangle, circle, triangle, line, with Shape meter export (a4e27b0)
+- [deps] tar and fabric bump (fabric 7) (53752fa)
+
+## [0.2.6] - 2025-07-17 (1ee40f9)
+
+- [updater] Auto-update via GitHub Releases and `latest.json`; release workflow and signing (1f6c515..a8cbcbd)
+- [docs] Issue templates, README updates (c87cb07, dfe7437, 325f121)
+- [deps] Dependabot bumps (vite 5.4.19, tokio, ring, plugin-shell, ...)
+
+## 0.1.3 – 0.2.5 - 2024-12-30 to 2025-01-21 (untagged)
+
+- [ui] Themes; themed scrollbars (70439f6, f240029)
+- [rotator] Fix rotator UI not updating (57aa18c, 9803698)
+- [layers] Fix layer reordering (15ba46a)
+- [ui] New UI with skin properties and per-type properties panels (1249aab, 1828b78, 5a957ca)
+- [bar] Bar meter (3d361d9, 8d8c5d5)
+- [rotator] Rotator meter with on-canvas handles (5cf9e02, 47e6aa9, 402ef12)
+- [image] Image export rotation fix (b4ecc7e)
+- [canvas] Skin background group (0e62912)
+- [text] Text transparency (fb97a22)
+- [canvas] Rotation and alignment fixes; image scaling (00a1713, b2dcdf8)
+- [image] Image layers (PNG only) and object rotation (c022c56, b307520, 5cf7d89)
+- [text] CPU and disk measures for text (b442d53, fc4b1ca)
+- [layers] Layer deletion; layer numbering fix (028d66b, 3228636)
+- [export] Scroll-to-resize export option (c580f54, ca7ac59)
+- [export] `#Scale#` scaling on export (44b5a44)
+- [updater] First updater setup (1165f04)
+- Initial commit (31bb7ef)

@@ -50,8 +50,14 @@ Keep the string IDs identical across all files.
 ## Releases (owner does this; don't tag or push without asking)
 1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` (keep them equal).
 2. Replace `RELEASE_NOTES.md` with this release's notes only (it's overwritten each release, not a changelog). Its whole text becomes the GitHub release body and `update.body`, shown as plain text in a native dialog (`CheckForAppUpdates.ts`: `Release notes: ${update.body}`). So: no markdown headings, links or bold (shown literally); one short user-facing line per change, starting with `- `; plain words, no file or code names; keep it to ~5 lines so the dialog stays small.
-3. Push a `vX.Y.Z` tag. `.github/workflows/release.yml` builds, signs (secrets `TAURI_SIGNING_PRIVATE_KEY*`), and publishes `latest.json` for the updater.
+3. In `CHANGELOG.md`, rename `## Unreleased` to `## [x.y.z] - YYYY-MM-DD (hash)` and start a new empty `## Unreleased`.
+4. Push a `vX.Y.Z` tag. `.github/workflows/release.yml` builds, signs (secrets `TAURI_SIGNING_PRIVATE_KEY*`), and publishes `latest.json` for the updater.
 Don't change the updater endpoint/pubkey in `tauri.conf.json`.
+
+## Changelog and debugging regressions
+- Every change that alters behavior, build, CI or dependencies adds one line under `## Unreleased` in `CHANGELOG.md`, in the same commit: `- [area] what changed`. Rules and area tags are at the top of that file.
+- To find when something broke: read `CHANGELOG.md` (small) before `git log`, pick candidate entries by area, then `git show <hash>`. Use `git bisect` with `npm test` once an export regression has a failing snapshot.
+- CI (`.github/workflows/ci.yml`) runs `npm run check` on pushes to main and on PRs. Check a red run with `gh run list` / `gh run view --log-failed`.
 
 ## Conventions
 - Path alias `@/` → `src/`.
