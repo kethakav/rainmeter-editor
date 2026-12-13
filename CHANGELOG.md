@@ -14,6 +14,12 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [canvas] `npm run dev` runs in a plain browser with a Tauri mock (`src/dev/tauriBrowserMock.ts`, dev only); `.claude/launch.json` (40d763a)
+- [build] Remove 29 debug `console.log` calls; ESLint warns on new ones; drop unused version state in sidebar-right (1615ea2)
+- [ui] Measure dropdowns render from the measure tables; same IDs, labels, order (0a08cbe)
+- [export] Measure if/else chains replaced by tables in `measures.ts`; output byte-identical (cba58eb)
+- [layers] Layer types moved to `src/types/layers.ts`; LayerContext uses `LayerConfig` (4615805)
+- [backend] Remove unused walkdir/zip/image/rust-ini, the commented-out .rmskin packager (recover: `git show b96c83a:src-tauri/src/main.rs`) and template `lib.rs` (a1e48a6)
 - [build] Add ESLint 9 and Prettier; `lint`, `format`, `format:check` scripts; `check` and CI now include lint and format check (f21a8c1)
 - [build] Fix lint errors: stray `console.log;` in export, `var` in canvas moving handler, case-block `const` in updater (f21a8c1)
 - [build] Reformat codebase with Prettier, formatting only, in `.git-blame-ignore-revs` (33532d5)

@@ -7,39 +7,40 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 ## Commands
 
 - `npm run tauri dev` — run the desktop app (Vite on port 1420 + Tauri window)
+- `npm run dev` — the same UI in a plain browser at http://localhost:1420 (`.claude/launch.json` config `web`). Tauri calls are stubbed by `src/dev/tauriBrowserMock.ts`: dialogs act cancelled, font/asset folders are empty, file writes do nothing, so export and font import can't be tested there.
 - `npm run typecheck` — TypeScript check, fast; run after every change
 - `npm run build` — typecheck + Vite production build
 - `npm test` — Vitest (INI export snapshot tests); `npm run test:watch` while iterating
 - `npm run check:rust` — `cargo check` on `src-tauri`
 - `npm run lint` / `npm run lint:fix` — ESLint (0 errors required; warnings are existing debt)
 - `npm run format` / `npm run format:check` — Prettier
-- `npm run check` — build + lint + format check + tests + Rust check (run before declaring work done; CI runs the same) `npm run dev` alone runs in a browser, but Tauri APIs (`@tauri-apps/*`: fs, dialog, path, convertFileSrc) fail there.
+- `npm run check` — build + lint + format check + tests + Rust check (run before declaring work done; CI runs the same)
 
 ## Architecture
 
 - `src/services/LayerManager.ts` — **source of truth**. Singleton (`LayerManager.getInstance()`) holding the Fabric canvas, the `layers: LayerConfig[]` list, the active tool and layer counters. React subscribes via `subscribeToLayerChanges` / `subscribeToToolChanges`. Mutate layers through its methods so listeners fire.
-- `src/context/*` — thin React contexts (selected layer, tool, canvas). `LayerContext` has its own minimal `Layer` type; the real one is `LayerConfig` in LayerManager.
+- `src/context/*` — thin React contexts (selected layer, tool, canvas). Layer types (`LayerConfig`, `LayerType`, ...) live in `src/types/layers.ts`.
 - `src/services/CanvasManager.ts` — second singleton holding the same canvas; used by `CanvasRenderer` and `mode-toggle`.
 - `src/components/CanvasRenderer.tsx` — creates the Fabric canvas and wires events.
 - `src/components/sidebar-left.tsx` / `LayersSidebar.tsx` — layer list (drag-reorder with `@dnd-kit`).
 - `src/components/sidebar-right.tsx` — picks the panel in `src/components/PropertiesSidebar/*Properties.tsx` by layer type.
-- `src/services/SkinIniBuilder.ts` — `buildSkinIni()`: **pure** INI generation (no Tauri/fs), via the `RainmeterSkinExporter` class. Dispatches on `layer.measure` string IDs (e.g. `"date-yyyy-mm-dd"`) in a long if/else chain. Returns the INI plus the fonts/images to copy.
+- `src/services/SkinIniBuilder.ts` — `buildSkinIni()`: **pure** INI generation (no Tauri/fs), via the `RainmeterSkinExporter` class. Looks up `layer.measure` IDs (e.g. `"date-yyyy-mm-dd"`) in `measures.ts`. Returns the INI plus the fonts/images to copy.
+- `src/services/measures.ts` — **measure tables** (`TEXT_MEASURES`, `ROTATOR_MEASURES`, `BAR_MEASURES`): ID, dropdown label, category and the exported `[Measure]` sections. Both the properties panels and the exporter read them.
 - `src/services/ExportToINI.ts` — I/O side: directory dialog, folder creation, font/image copying, writing `skin.ini`. Keep Tauri imports out of SkinIniBuilder so it stays testable.
 - `src/services/*Font*` — local font loading (opentype.js / fontname).
 - `src/services/CheckForAppUpdates.ts` — auto-update via the Tauri updater plugin.
-- `src-tauri/src/main.rs` — the real entry point; commands `create_directory`, `copy_file`, `save_file_content`. `lib.rs` is unused template code, but Cargo.toml's `[lib]` points at it, so leave it unless you also edit Cargo.toml.
+- `src-tauri/src/main.rs` — the real entry point; commands `create_directory`, `copy_file`, `save_file_content`. The frontend uses the fs/dialog plugins directly and doesn't call these commands today.
 
 ### Layer types
 
-`text`, `shape` (rect/circle/triangle/line), `image`, `rotator`, `bar` (`LayerType` enum in LayerManager).
+`text`, `shape` (rect/circle/triangle/line), `image`, `rotator`, `bar` (`LayerType` enum in `src/types/layers.ts`).
 
 ### Adding a new measure
 
-1. Add the option to the relevant panel's measure dropdown (e.g. `PropertiesSidebar/TextProperties.tsx`).
-2. Add a branch for the same string ID in `SkinIniBuilder.ts` that emits the `[Measure...]` section and the meter.
-3. Handle any canvas preview text in `LayerManager.ts` if the layer shows sample text.
-4. Add the ID to the measure list in `SkinIniBuilder.test.ts` and run `npm test -- -u`.
-   Keep the string IDs identical across all files.
+1. Add an entry to the right table in `src/services/measures.ts` (ID, label, category, sections; text measures also set the meter `text`). This adds it to the panel dropdown and the export.
+2. If the layer shows sample text on the canvas, handle the ID in `LayerManager.ts` (text preview).
+3. Run `npm test -- -u`: the tests export every table entry, so a new snapshot section appears. Review the `.ini` diff.
+4. A new category (e.g. RAM) also needs its `SelectItem` in the panel's category dropdown.
 
 ## Export snapshot tests
 
