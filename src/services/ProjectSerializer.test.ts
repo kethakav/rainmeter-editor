@@ -5,6 +5,7 @@
 // Fabric does (groups list children under `objects`); the test reviver turns
 // saved data back into a stub, so serialize -> JSON -> parse -> restore ->
 // buildSkinIni must give the same INI as exporting the original layers.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   EXTRA_FABRIC_PROPS,
@@ -342,6 +343,31 @@ describe("ProjectSerializer", () => {
       layers: [],
     });
     expect(parseProject(JSON.stringify(project))).toEqual(project);
+  });
+
+  // A v1 file as written by serializeProject, kept as-is. If this fails, files
+  // saved by released versions would no longer open: see docs/project-format.md.
+  it("opens the saved v1 example file", async () => {
+    const text = readFileSync(
+      new URL("./__fixtures__/project-v1.rmproj", import.meta.url),
+      "utf-8",
+    );
+    const project = parseProject(text);
+    expect(project.version).toBe(1);
+    const restored = await restoreProject(project, {
+      reviveObject: reviveStub,
+      toAssetUrl: (p) => `asset://${p}`,
+    });
+    expect(restored.layers.map((l) => [l.name, l.type, l.measure])).toEqual([
+      ["Image1", "image", ""],
+      ["Text1", "text", "custom-text"],
+      ["Clock1", "text", "time-hour-minute-24"],
+      ["Rotator1", "rotator", "rotator-time-second"],
+      ["Bar1", "bar", "bar-cpu"],
+      ["Rectangle1", "shape", ""],
+    ]);
+    const { ini } = exportIni(restored.layers, restored.background);
+    await expect(ini).toMatchFileSnapshot("./__snapshots__/project-v1.ini");
   });
 
   describe("parseProject", () => {

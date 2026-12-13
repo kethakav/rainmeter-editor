@@ -28,6 +28,9 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 - `src/services/measures.ts` — **measure tables** (`TEXT_MEASURES`, `ROTATOR_MEASURES`, `BAR_MEASURES`): ID, dropdown label, category and the exported `[Measure]` sections. Both the properties panels and the exporter read them.
 - `src/services/ExportToINI.ts` — I/O side: directory dialog, folder creation, font/image copying, writing `skin.ini`. Keep Tauri imports out of SkinIniBuilder so it stays testable.
 - `src/services/*Font*` — local font loading (opentype.js / fontname).
+- `src/services/ProjectSerializer.ts` — **pure** project (`.rmproj`) format: `serializeProject()` (state → versioned JSON), `parseProject()` (validate), `restoreProject()` (JSON → objects via an injected reviver). Same split as SkinIniBuilder: no Tauri imports.
+- `src/services/ProjectIO.ts` — save/open dialogs and file read/write; `projectActions.ts` wraps them with toasts for the sidebar buttons and Ctrl+S / Ctrl+O.
+- `LayerManager.getProjectSnapshot()` / `loadProject()` / `hasUnsavedChanges()` — editor state ↔ project; `src/services/CloseGuard.ts` asks before closing with unsaved changes.
 - `src/services/CheckForAppUpdates.ts` — auto-update via the Tauri updater plugin.
 - `src-tauri/src/main.rs` — the real entry point; commands `create_directory`, `copy_file`, `save_file_content`. The frontend uses the fs/dialog plugins directly and doesn't call these commands today.
 
@@ -45,6 +48,12 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 ## Export snapshot tests
 
 `src/services/SkinIniBuilder.test.ts` feeds stub layers (plain objects with only the Fabric fields the exporter reads) to `buildSkinIni` and compares against `src/services/__snapshots__/*.ini`. A failing snapshot means exported skins changed: if intended, update with `npm test -- -u` and review the `.ini` diff; if not, it's a regression.
+
+## Project files (`.rmproj`)
+
+- The format is documented in `docs/project-format.md`. Saved files must keep opening in later versions: read its "Changing the format" section before changing what `serializeProject()` writes or `parseProject()` accepts.
+- `src/services/__fixtures__/project-v1.rmproj` is a saved v1 file; never edit it to make a test pass. A failing fixture test means old projects would break.
+- The snapshot is also meant for undo/redo: new editor state that should survive a save (a new layer field, a new Fabric property LayerManager sets) goes into the serializer too (`EXTRA_FABRIC_PROPS` for Fabric properties).
 
 ## Rainmeter export conventions
 
@@ -74,3 +83,4 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 - New UI primitives come from shadcn (`components.json`); don't hand-edit `src/components/ui` unless needed.
 - Work on a branch, not `main`.
 - Roadmap / feature ideas: `docs/roadmap.md`.
+- Why non-obvious things are built the way they are: `docs/decisions.md`. Read it before reworking something that looks odd; add an entry (same commit) when you make a choice that isn't obvious from the code. `CHANGELOG.md` records when, `docs/decisions.md` records why.

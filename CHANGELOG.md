@@ -14,6 +14,9 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [docs] `docs/project-format.md` (the `.rmproj` format and how to change it) and `docs/decisions.md` (why non-obvious things are built as they are); CLAUDE.md points to both; roadmap item 9 done
+- [layers] Ctrl+S / Ctrl+O save and open projects (also while typing in a field); toasts shared with the sidebar buttons in `projectActions.ts`
+- [tests] Saved v1 example project (`__fixtures__/project-v1.rmproj`) must keep opening and exporting the same INI
 - [ui] Closing the window with unsaved project changes asks first (`CloseGuard.ts`, `core:window:allow-destroy` permission)
 - [layers] Save Project / Import Project buttons save and open `.rmproj` files (versioned JSON: background, layers, Fabric object data; images by path). Opening warns about unsaved changes. Pure `ProjectSerializer.ts` + round-trip tests, I/O in `ProjectIO.ts`, `LayerManager.loadProject`/`hasUnsavedChanges`
 - [canvas] Delete/Backspace removes the selected layers; arrow keys nudge them (Shift: 10px); Esc and V/T/I/S/R/B switch tools
