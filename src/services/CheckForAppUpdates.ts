@@ -49,7 +49,7 @@ export async function checkForAppUpdates(onUserClick: boolean) {
                 });
                 break;
 
-              case "Progress":
+              case "Progress": {
                 downloaded += event.data.chunkLength;
                 const percentage = contentLength
                   ? ((downloaded / contentLength) * 100).toFixed(2)
@@ -60,6 +60,7 @@ export async function checkForAppUpdates(onUserClick: boolean) {
                 });
                 console.log(`Progress: ${percentage}%`);
                 break;
+              }
 
               case "Finished":
                 updateToast({

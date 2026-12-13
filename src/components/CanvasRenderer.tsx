@@ -350,8 +350,8 @@ const CanvasRenderer: React.FC = () => {
       };
 
       const handleObjectMoving = (event: any) => {
-        var x = event.e.movementX;
-        var y = event.e.movementY;
+        const x = event.e.movementX;
+        const y = event.e.movementY;
         const movingObject = event.target;
         console.log("Object moving:", movingObject);
         if (movingObject._objects) {

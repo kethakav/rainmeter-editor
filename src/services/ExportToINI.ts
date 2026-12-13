@@ -36,7 +36,6 @@ export const exportSkin = async (
     console.log(font);
     const fontExists = await fontExistsInPublic(font);
     if (fontExists) {
-      console.log;
       const sourcePath = localFontManager
         .getCachedFonts()
         .find((cachedFont) => cachedFont.src === font)?.path;
