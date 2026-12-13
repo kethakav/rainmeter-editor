@@ -353,9 +353,7 @@ const CanvasRenderer: React.FC = () => {
         const x = event.e.movementX;
         const y = event.e.movementY;
         const movingObject = event.target;
-        console.log("Object moving:", movingObject);
         if (movingObject._objects) {
-          console.log("Multiple objects moving");
           movingObject._objects.forEach((obj: FabricObject) => {
             const layer = layerManager.getLayerByFabricObject(obj);
             if (layer?.UIElements) {

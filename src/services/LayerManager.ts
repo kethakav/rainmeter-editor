@@ -225,7 +225,6 @@ class LayerManager {
         fontSize: 24,
         hasControls: false,
       });
-      console.log(this.layers);
 
       this.addLayer(LayerType.TEXT, textObject);
     } else {
@@ -235,7 +234,6 @@ class LayerManager {
 
   public updateFontForSelectedLayer(font: string) {
     if (this.canvas) {
-      console.log("update font");
       const activeObject = this.canvas.getActiveObject();
       if (activeObject) {
         const activeLayer = this.getLayerByFabricObject(activeObject);
@@ -254,7 +252,6 @@ class LayerManager {
     const assetUrl = convertFileSrc(sourcePath);
 
     if (this.canvas) {
-      console.log("update image");
       const activeObject = this.canvas.getActiveObject();
       if (activeObject) {
         const activeLayer = this.getLayerByFabricObject(activeObject);
@@ -300,7 +297,6 @@ class LayerManager {
 
   public updateMeasureForSelectedLayer(measure: string) {
     if (this.canvas) {
-      console.log("update measure", measure);
       const activeObject = this.canvas.getActiveObject();
       if (activeObject) {
         const actLayer = this.getLayerByFabricObject(activeObject);
@@ -439,8 +435,6 @@ class LayerManager {
         // Convert to the appropriate format (string if selectedFile is a File)
         // const sourcePath = await join(selectedFile as string);
         const assetUrl = convertFileSrc(sourcePath);
-        console.log(sourcePath);
-        console.log(assetUrl);
 
         // Use fromURL correctly with await
         try {
@@ -478,7 +472,6 @@ class LayerManager {
       );
       const assetUrl = convertFileSrc(source);
       const backgroundAssetUrl = convertFileSrc(backgroundSourcePath);
-      console.log(assetUrl);
 
       // Use fromURL correctly with await
       try {
@@ -803,7 +796,6 @@ class LayerManager {
       this.layers = newOrder;
     }
 
-    console.log("tt");
     this.updateCanvasLayerOrder();
     // Notify any subscribers that layers have changed
     this.notifyLayerChange();
@@ -812,7 +804,6 @@ class LayerManager {
   // Select a layer by ID
   public selectLayer(layerId: string): void {
     if (this.canvas) {
-      console.log(layerId);
       const layer = this.layers.find((l) => l.id === layerId);
 
       if (layer) {
@@ -862,7 +853,6 @@ class LayerManager {
   }
 
   public updateCanvasLayerOrder(): void {
-    console.log("updating canvas");
     const selected = this.canvas?.getActiveObject();
     if (this.canvas) {
       // Remove all objects

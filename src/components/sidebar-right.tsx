@@ -10,7 +10,6 @@ import {
 import { checkForAppUpdates } from "@/services/CheckForAppUpdates";
 import { useToast } from "@/hooks/use-toast";
 import { handleCreateDirectory } from "@/services/ExportToINI";
-import { version as appVersion } from "../../package.json";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { Button } from "./ui/button";
 import { Bug } from "lucide-react";
@@ -30,15 +29,9 @@ export function SidebarRight({
 }: React.ComponentProps<typeof Sidebar>) {
   const { selectedLayer } = useLayerContext();
   const selectedLayerId = selectedLayer?.id;
-  const [version, setVersion] = useState("1.0.0"); // Add version state
-  const v = appVersion;
 
   useEffect(() => {
     checkForAppUpdates(false);
-    console.log(version);
-    // Fetch version number if needed
-    // setVersion(fetchVersionNumber());
-    setVersion(v);
   }, []);
 
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);

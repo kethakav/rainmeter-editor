@@ -203,7 +203,6 @@ const RotatorLayerProperties: React.FC = () => {
           }
         }
         if (field === "source") {
-          console.log(value);
           layerManager.updateImageForSelectedLayer(value);
         }
         if (field === "measure") {

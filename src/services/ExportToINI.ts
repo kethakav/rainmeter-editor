@@ -9,7 +9,6 @@ import { buildSkinIni, SkinMetadata } from "./SkinIniBuilder";
 
 // Add a function to check if the font file exists in the public/fonts directory
 async function fontExistsInPublic(fontName: string): Promise<boolean> {
-  console.log("Font name", fontName);
   const fontPath = localFontManager
     .getCachedFonts()
     .find((font) => font.src === fontName)?.path;
@@ -33,7 +32,6 @@ export const exportSkin = async (
 
   // Check and copy the fonts
   for (const font of fontsToCopy) {
-    console.log(font);
     const fontExists = await fontExistsInPublic(font);
     if (fontExists) {
       const sourcePath = localFontManager
@@ -47,7 +45,6 @@ export const exportSkin = async (
 
   // Check and copy the images
   imagesToCopy.forEach(async (image, index) => {
-    console.log(image);
     // const imageExists = await imageExistsInPublic(image);
     const sourcePath = image;
     const destinationPath = `${resourcePath}/Images/${index.toString() + ".png"}`;

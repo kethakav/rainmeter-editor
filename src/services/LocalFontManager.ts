@@ -27,7 +27,6 @@ export const getLocalFontDirectory = async () =>
 export const localFontManager = {
   async scanLocalFonts() {
     try {
-      console.log("Scanning local fonts...");
       const localFontPath = await ensureLocalFontDirectory();
       const bundledFontPath = await join(
         await resourceDir(),
@@ -71,8 +70,6 @@ export const localFontManager = {
       scannedFonts.forEach((font) => {
         fontCache[font.path] = font;
       });
-
-      console.log("Current font cache:", fontCache);
 
       // Return all cached fonts
       return Object.values(fontCache);

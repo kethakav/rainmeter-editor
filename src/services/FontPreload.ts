@@ -16,7 +16,6 @@ export const preloadCustomFonts = async () => {
     customFonts.map(async (font) => {
       // Check if the font is already loaded
       if (loadedFontNames.includes(font.name)) {
-        console.log(`Font ${font.name} is already loaded.`);
         return; // Skip loading this font
       }
 

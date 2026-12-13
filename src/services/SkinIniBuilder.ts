@@ -373,13 +373,12 @@ export function buildSkinIni(
     layer: any,
     adjustedX: number,
     adjustedY: number,
-    width: number,
-    height: number,
+    _width: number,
+    _height: number,
   ) => {
     const barGroup = layer.fabricObject as Group;
     const background = barGroup._objects[0] as Rect;
     const foreground = barGroup._objects[1] as Rect;
-    console.log(width, height);
     exporter.addLayer({
       meter: {
         type: "Bar",

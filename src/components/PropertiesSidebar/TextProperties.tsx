@@ -77,13 +77,11 @@ const TextLayerProperties: React.FC = () => {
 
   const loadFonts = async () => {
     try {
-      console.log("Loading fonts...");
       const fonts = await localFontManager.scanLocalFonts();
       // Ensure we have valid font names before updating state
       const validFonts = fonts.filter((font) => font && font.name); // Filter out any null or undefined values
       const fontNames = validFonts.map((font) => font.name);
 
-      console.log("Found fonts:", fontNames);
       setSystemFonts(fontNames);
       return validFonts;
     } catch (error) {
@@ -253,12 +251,10 @@ const TextLayerProperties: React.FC = () => {
             throw new Error(`Could not determine the filename for ${path}`);
 
           const newPath = await join(fontPath, fontName);
-          console.log(`Copying font from ${path} to ${newPath}`);
           await copyFile(path, newPath);
           return newPath;
         }),
       );
-      console.log("All fonts uploaded successfully");
 
       const refreshedFonts = await loadFonts();
       const newlyAddedFont = uploadedFontPaths

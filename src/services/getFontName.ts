@@ -15,7 +15,6 @@ export const getFontMetadataFromFile = async (
   try {
     const fontData = await readFile(filePath);
     const fontMeta = FontName.parse(fontData)[0];
-    console.log("fontMeta", fontMeta);
 
     const runtimeMetadata = fontMeta as typeof fontMeta & {
       fontFamily?: string;

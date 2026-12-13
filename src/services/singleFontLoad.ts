@@ -12,8 +12,6 @@ export const SingleFontLoad = async (fontName: string) => {
     loadedFontNames.push(fontFace.family);
   });
 
-  console.log("font to load", fontName);
-
   const fontToLoad = customFonts.find((font) => font.name === fontName);
 
   if (!fontToLoad) {
@@ -23,16 +21,11 @@ export const SingleFontLoad = async (fontName: string) => {
 
   // Check if the font is already loaded
   if (loadedFontNames.includes(fontToLoad.name)) {
-    console.log(`Font ${fontToLoad.name} is already loaded.`);
     // return loadedFontNames; // Skip loading this font
   }
 
   const fontUrl = convertFileSrc(fontToLoad.path);
   const fontFace = new FontFace(fontToLoad.name, `url("${fontUrl}")`);
-
-  const properFontName = fontFace.status;
-
-  console.log("properFontName", properFontName);
 
   try {
     const loadedFace = await fontFace.load();

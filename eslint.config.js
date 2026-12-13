@@ -34,6 +34,8 @@ export default tseslint.config(
       // Existing code predates these; they warn so new code can be cleaned up over time.
       "@typescript-eslint/no-explicit-any": "warn",
       "react-hooks/set-state-in-effect": "warn",
+      // Debug logging: use console.warn/error for things worth keeping.
+      "no-console": ["warn", { allow: ["warn", "error"] }],
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
