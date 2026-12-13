@@ -59,7 +59,7 @@ To bridge the gap between your editor and Rainmeter's full potential, I recommen
 
 ### Priority 1: High Demand & Easy Implementation
 
-1. **RAM & Network Measures**: Expand the dropdowns for String, Bar, and Rotator meters to include RAM Usage, Network Download (NetIn), and Network Upload (NetOut). These are native Rainmeter measures and very easy to add to `ExportToINI.ts`.
+1. **RAM & Network Measures**: Add RAM Usage, Network Download (NetIn) and Network Upload (NetOut) for String, Bar and Rotator meters. These are native Rainmeter measures: add entries to the tables in `src/services/measures.ts` (see "Adding a new measure" in `CLAUDE.md`) and a `SelectItem` per new category. The "Coming Soon" placeholders were removed from the dropdowns in #33.
 2. **Global Variable Manager**: Create a panel where users can define variables (e.g., `#MainColor# = 255,255,255`). Allow them to assign these variables to elements instead of static colors.
 
 ### Priority 2: Interactivity
@@ -76,4 +76,22 @@ To bridge the gap between your editor and Rainmeter's full potential, I recommen
 ### Priority 4: Editor UX Improvements
 
 8. **Grouping**: Allow users to group multiple elements together in the canvas so they can move them as a single unit (exports with `Group=MyGroup` in Rainmeter).
-9. ~~**Project Saving/Loading**~~: Done. Save Project / Import Project (Ctrl+S / Ctrl+O) save and open `.rmproj` files; see `docs/project-format.md`. Follow-ups: copy images next to the project (relative paths) so projects can move between machines, and undo/redo on top of the same snapshot.
+9. ~~**Project Saving/Loading**~~: Done. Save Project / Import Project (Ctrl+S / Ctrl+O) save and open `.rmproj` files; see `docs/project-format.md`. Undo/redo now reuses the same snapshots (`undoRedo.ts`). Follow-up: copy images next to the project (relative paths) so projects can move between machines.
+10. **Alignment tools**: Snap to the skin's edges and center while dragging, show guides, and add align/distribute buttons when several layers are selected. Today positions are typed by hand.
+11. **Duplicate and copy/paste**: Ctrl+D, Ctrl+C / Ctrl+V. `ProjectSerializer` can already turn a layer into data and back; a copy needs a new id and name. Add the keys in `keyboardShortcuts.ts`.
+12. **Layer list controls**: Rename layers (all are "Text 1", "Bar 2", ...), plus show/hide and lock buttons. `LayerManager.toggleLayerVisibility` / `toggleLayerLock` exist but no UI calls them, and the exporter ignores `visible`, so hidden layers would still be exported.
+13. **"Open folder" after export**: A button in the success toast. `shell:allow-open` only opens URLs by default, so this needs either a wider shell open scope or a small Rust command. It's a security decision, so decide it first.
+14. **Line shape**: The Line entry in the shape menu is commented out in `Toolbar.tsx` ("not working properly").
+15. **Export into an existing folder**: Choosing "Replace" rewrites `skin.ini` and copies the current images as `0.png`, `1.png`, ..., but leaves extra old images in `@Resources/Images`. Consider clearing that folder first.
+
+### Known limits of undo/redo
+
+- Every undo or redo rebuilds all layers from a snapshot. That's fine at skin size; if large projects get slow, diff the snapshots instead.
+- While several layers are selected together, their changes are recorded only when the selection ends or on Ctrl+Z. See `docs/decisions.md`.
+
+### Not yet tested in the desktop app
+
+The browser build (`npm run dev`) stubs file access, so these were only checked with unit tests or not at all:
+
+- A real export, including the "Skin folder already exists, Replace?" prompt and image copying.
+- Undo/redo with image and rotator layers, and together with Save/Open and the unsaved-changes warning on close.

@@ -14,6 +14,7 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [docs] Roadmap lists the remaining editor UX items (alignment, duplicate, layer controls, open folder, line shape, export replace), undo limits, and what still needs testing in the desktop app
 - [canvas] Undo/redo (Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z, buttons beside Export) for every editor change, up to 100 steps; restores project snapshots (`undoRedo.ts`, `History.ts`)
 - [export] Bar meters export the foreground color as `BarColor` and the background as `SolidColor`; they were swapped since the bar was added
 - [bar] New bars are anchored top-left again: since Fabric 7 the background and foreground were centered on the click point and the foreground was centered on the background, and export X/Y were off by half the bar's size
