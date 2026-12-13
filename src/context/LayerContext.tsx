@@ -1,12 +1,9 @@
 // src/context/LayerContext.tsx
 import React, { createContext, useState, useContext } from "react";
 
-// Define the type for the Layer object (modify according to your layer structure)
-interface Layer {
-  id: string;
-  name: string; // Add more properties as necessary
-  type: string;
-}
+import type { LayerConfig } from "@/types/layers";
+
+type Layer = LayerConfig;
 
 // Define the type for the context
 interface LayerContextType {
