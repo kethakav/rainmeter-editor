@@ -9,10 +9,11 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 - `npm run tauri dev` — run the desktop app (Vite on port 1420 + Tauri window)
 - `npm run typecheck` — TypeScript check, fast; run after every change
 - `npm run build` — typecheck + Vite production build
+- `npm test` — Vitest (INI export snapshot tests); `npm run test:watch` while iterating
 - `npm run check:rust` — `cargo check` on `src-tauri`
-- `npm run check` — build + Rust check (run before declaring work done)
+- `npm run check` — build + tests + Rust check (run before declaring work done)
 
-There are no automated tests or linter yet. `npm run dev` alone runs in a browser, but Tauri APIs (`@tauri-apps/*`: fs, dialog, path, convertFileSrc) fail there.
+There is no linter yet. `npm run dev` alone runs in a browser, but Tauri APIs (`@tauri-apps/*`: fs, dialog, path, convertFileSrc) fail there.
 
 ## Architecture
 
@@ -22,7 +23,8 @@ There are no automated tests or linter yet. `npm run dev` alone runs in a browse
 - `src/components/CanvasRenderer.tsx` — creates the Fabric canvas and wires events.
 - `src/components/sidebar-left.tsx` / `LayersSidebar.tsx` — layer list (drag-reorder with `@dnd-kit`).
 - `src/components/sidebar-right.tsx` — picks the panel in `src/components/PropertiesSidebar/*Properties.tsx` by layer type.
-- `src/services/ExportToINI.ts` — `exportSkin()`: opens a dialog, builds the INI via the `RainmeterSkinExporter` class, copies fonts/images. Dispatches on `layer.measure` string IDs (e.g. `"date-yyyy-mm-dd"`) in a long if/else chain.
+- `src/services/SkinIniBuilder.ts` — `buildSkinIni()`: **pure** INI generation (no Tauri/fs), via the `RainmeterSkinExporter` class. Dispatches on `layer.measure` string IDs (e.g. `"date-yyyy-mm-dd"`) in a long if/else chain. Returns the INI plus the fonts/images to copy.
+- `src/services/ExportToINI.ts` — I/O side: directory dialog, folder creation, font/image copying, writing `skin.ini`. Keep Tauri imports out of SkinIniBuilder so it stays testable.
 - `src/services/*Font*` — local font loading (opentype.js / fontname).
 - `src/services/CheckForAppUpdates.ts` — auto-update via the Tauri updater plugin.
 - `src-tauri/src/main.rs` — the real entry point; commands `create_directory`, `copy_file`, `save_file_content`. `lib.rs` is unused template code, but Cargo.toml's `[lib]` points at it, so leave it unless you also edit Cargo.toml.
@@ -32,9 +34,13 @@ There are no automated tests or linter yet. `npm run dev` alone runs in a browse
 
 ### Adding a new measure
 1. Add the option to the relevant panel's measure dropdown (e.g. `PropertiesSidebar/TextProperties.tsx`).
-2. Add a branch for the same string ID in `ExportToINI.ts` that emits the `[Measure...]` section and the meter.
+2. Add a branch for the same string ID in `SkinIniBuilder.ts` that emits the `[Measure...]` section and the meter.
 3. Handle any canvas preview text in `LayerManager.ts` if the layer shows sample text.
-Keep the string IDs identical across all three files.
+4. Add the ID to the measure list in `SkinIniBuilder.test.ts` and run `npm test -- -u`.
+Keep the string IDs identical across all files.
+
+## Export snapshot tests
+`src/services/SkinIniBuilder.test.ts` feeds stub layers (plain objects with only the Fabric fields the exporter reads) to `buildSkinIni` and compares against `src/services/__snapshots__/*.ini`. A failing snapshot means exported skins changed: if intended, update with `npm test -- -u` and review the `.ini` diff; if not, it's a regression.
 
 ## Rainmeter export conventions
 - Coordinates are relative to the skin background group and written as `(x * #Scale#)`.
@@ -43,7 +49,7 @@ Keep the string IDs identical across all three files.
 
 ## Releases (owner does this; don't tag or push without asking)
 1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` (keep them equal).
-2. Update `RELEASE_NOTES.md`.
+2. Replace `RELEASE_NOTES.md` with this release's notes only (it's overwritten each release, not a changelog). Its whole text becomes the GitHub release body and `update.body`, shown as plain text in a native dialog (`CheckForAppUpdates.ts`: `Release notes: ${update.body}`). So: no markdown headings, links or bold (shown literally); one short user-facing line per change, starting with `- `; plain words, no file or code names; keep it to ~5 lines so the dialog stays small.
 3. Push a `vX.Y.Z` tag. `.github/workflows/release.yml` builds, signs (secrets `TAURI_SIGNING_PRIVATE_KEY*`), and publishes `latest.json` for the updater.
 Don't change the updater endpoint/pubkey in `tauri.conf.json`.
 

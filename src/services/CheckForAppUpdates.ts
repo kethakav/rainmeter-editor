@@ -18,7 +18,7 @@ export async function checkForAppUpdates(onUserClick: boolean) {
 
     if (update?.available) {
       const yes = await ask(
-        `Update to ${update.version} is available!\n\nRelease notes: ${update.body}`,
+        `Update to ${update.version} is available!\n\nRelease notes:\n${update.body}`,
         {
           title: "Update Available",
           kind: "info",
