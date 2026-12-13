@@ -1,3 +1,4 @@
+import { TEXT_MEASURES, measuresIn } from "@/services/measures";
 import React, { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -454,19 +455,11 @@ const TextLayerProperties: React.FC = () => {
                 <SelectValue placeholder="Select Time Measure" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="time-hour-minute-24">
-                  15:15 (Time 24 hr)
-                </SelectItem>
-                <SelectItem value="time-hour-minute-12">
-                  03:15 PM (Time 12 hr)
-                </SelectItem>
-                <SelectItem value="time-hour-24">15 (Hour 24 hr)</SelectItem>
-                <SelectItem value="time-hour-12">03 (Hour 12 hr)</SelectItem>
-                <SelectItem value="time-minute">30 (Minute)</SelectItem>
-                <SelectItem value="time-second">45 (Second)</SelectItem>
-                <SelectItem value="time-am-pm">
-                  PM (AM / PM Indicator)
-                </SelectItem>
+                {measuresIn(TEXT_MEASURES, "time").map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -486,30 +479,11 @@ const TextLayerProperties: React.FC = () => {
                 <SelectValue placeholder="Select Date Measure" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="date-yyyy-mm-dd">
-                  2025-01-01 (yyyy-mm-dd)
-                </SelectItem>
-                <SelectItem value="date-mm-dd-yy">
-                  01/01/25 (mm/dd/yy)
-                </SelectItem>
-                <SelectItem value="date-month-number">
-                  01 (Month Number)
-                </SelectItem>
-                <SelectItem value="date-month-full">
-                  January (Month Name Full)
-                </SelectItem>
-                <SelectItem value="date-month-short">
-                  Jan (Month Name Short)
-                </SelectItem>
-                <SelectItem value="date-day-number">01 (Day Number)</SelectItem>
-                <SelectItem value="date-day-full">
-                  Monday (Day Name Full)
-                </SelectItem>
-                <SelectItem value="date-day-short">
-                  Mon (Day Name Short)
-                </SelectItem>
-                <SelectItem value="date-year-short">25 (Year Short)</SelectItem>
-                <SelectItem value="date-year-full">2025 (Year Full)</SelectItem>
+                {measuresIn(TEXT_MEASURES, "date").map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -529,15 +503,11 @@ const TextLayerProperties: React.FC = () => {
                 <SelectValue placeholder="Select CPU Measure" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="cpu-average">Average CPU Usage</SelectItem>
-                <SelectItem value="cpu-core-1">Core 1 Usage</SelectItem>
-                <SelectItem value="cpu-core-2">Core 2 Usage</SelectItem>
-                <SelectItem value="cpu-core-3">Core 3 Usage</SelectItem>
-                <SelectItem value="cpu-core-4">Core 4 Usage</SelectItem>
-                <SelectItem value="cpu-core-5">Core 5 Usage</SelectItem>
-                <SelectItem value="cpu-core-6">Core 6 Usage</SelectItem>
-                <SelectItem value="cpu-core-7">Core 7 Usage</SelectItem>
-                <SelectItem value="cpu-core-8">Core 8 Usage</SelectItem>
+                {measuresIn(TEXT_MEASURES, "cpu").map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -557,16 +527,11 @@ const TextLayerProperties: React.FC = () => {
                 <SelectValue placeholder="Select Disk Measure" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="disk-c-label">Disk C Label</SelectItem>
-                <SelectItem value="disk-c-total-space">
-                  Disk C Total Space
-                </SelectItem>
-                <SelectItem value="disk-c-free-space">
-                  Disk C Free Space
-                </SelectItem>
-                <SelectItem value="disk-c-used-space">
-                  Disk C Used Space
-                </SelectItem>
+                {measuresIn(TEXT_MEASURES, "disk").map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

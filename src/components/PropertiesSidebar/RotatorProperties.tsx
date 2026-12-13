@@ -1,3 +1,4 @@
+import { ROTATOR_MEASURES, measuresIn } from "@/services/measures";
 import { useLayerContext } from "@/context/LayerContext";
 import { layerManager } from "@/services/LayerManager";
 import { Circle, FabricImage, Group } from "fabric";
@@ -369,9 +370,11 @@ const RotatorLayerProperties: React.FC = () => {
                 <SelectValue placeholder="Select Time Measure" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="rotator-time-second">Seconds</SelectItem>
-                <SelectItem value="rotator-time-minute">Minutes</SelectItem>
-                <SelectItem value="rotator-time-hour">Hours</SelectItem>
+                {measuresIn(ROTATOR_MEASURES, "time").map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -391,17 +394,11 @@ const RotatorLayerProperties: React.FC = () => {
                 <SelectValue placeholder="Select CPU Measure" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="rotator-cpu-average">
-                  Average CPU Usage
-                </SelectItem>
-                <SelectItem value="rotator-cpu-core-1">Core 1 Usage</SelectItem>
-                <SelectItem value="rotator-cpu-core-2">Core 2 Usage</SelectItem>
-                <SelectItem value="rotator-cpu-core-3">Core 3 Usage</SelectItem>
-                <SelectItem value="rotator-cpu-core-4">Core 4 Usage</SelectItem>
-                <SelectItem value="rotator-cpu-core-5">Core 5 Usage</SelectItem>
-                <SelectItem value="rotator-cpu-core-6">Core 6 Usage</SelectItem>
-                <SelectItem value="rotator-cpu-core-7">Core 7 Usage</SelectItem>
-                <SelectItem value="rotator-cpu-core-8">Core 8 Usage</SelectItem>
+                {measuresIn(ROTATOR_MEASURES, "cpu").map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -421,9 +418,11 @@ const RotatorLayerProperties: React.FC = () => {
                 <SelectValue placeholder="Select Disk Measure" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="rotator-disk-c-usage">
-                  Disk C Usage
-                </SelectItem>
+                {measuresIn(ROTATOR_MEASURES, "disk").map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

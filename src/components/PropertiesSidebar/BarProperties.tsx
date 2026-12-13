@@ -1,3 +1,4 @@
+import { BAR_MEASURES } from "@/services/measures";
 import { useLayerContext } from "@/context/LayerContext";
 import { layerManager } from "@/services/LayerManager";
 import { Group, Rect } from "fabric";
@@ -279,8 +280,11 @@ const BarLayerProperties: React.FC = () => {
               <SelectValue placeholder="Select Bar Measure" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="bar-cpu">CPU</SelectItem>
-              <SelectItem value="bar-disk">Disk</SelectItem>
+              {BAR_MEASURES.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
