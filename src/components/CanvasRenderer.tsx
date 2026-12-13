@@ -13,6 +13,8 @@ import {
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 5;
+/** Height kept clear for the tool/zoom bar at the bottom of the canvas. */
+const BOTTOM_BAR_SPACE = 90;
 
 const CanvasRenderer: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -24,6 +26,14 @@ const CanvasRenderer: React.FC = () => {
   const isPanningRef = useRef(false);
   const lastPanPointRef = useRef<{ x: number; y: number } | null>(null);
   const spaceHeldRef = useRef(false);
+  const [hasLayers, setHasLayers] = useState(layerManager.layers.length > 0);
+
+  // Show a first-step hint while the skin has no layers.
+  useEffect(() => {
+    const update = () => setHasLayers(layerManager.layers.length > 0);
+    layerManager.subscribeToLayerChanges(update);
+    return () => layerManager.unsubscribeFromLayerChanges(update);
+  }, []);
 
   // Utility functions for color conversion
   function hslToHex(h: number, s: number, l: number): string {
@@ -128,38 +138,52 @@ const CanvasRenderer: React.FC = () => {
     }
   }, []);
 
-  const handleZoomToFit = useCallback(() => {
+  // Fit the skin into the part of the canvas the user can actually see: the
+  // canvas element is wider than the gap between the sidebars, and the tool
+  // bar covers its bottom. `maxZoom` 1 = only ever shrink (used on start).
+  const zoomToFit = useCallback((maxZoom = MAX_ZOOM) => {
     const canvas = canvasInstanceRef.current;
     if (!canvas) return;
 
     const skinBg = layerManager.getSkinBackground();
     if (!skinBg) return;
 
+    const canvasRect = canvas.upperCanvasEl.getBoundingClientRect();
+    const viewRect = wrapperRef.current?.getBoundingClientRect() ?? canvasRect;
+    const left = Math.max(canvasRect.left, viewRect.left) - canvasRect.left;
+    const right = Math.min(canvasRect.right, viewRect.right) - canvasRect.left;
+    const top = Math.max(canvasRect.top, viewRect.top) - canvasRect.top;
+    const bottom =
+      Math.min(canvasRect.bottom, viewRect.bottom) -
+      canvasRect.top -
+      BOTTOM_BAR_SPACE;
+    const viewW = right - left;
+    const viewH = bottom - top;
+    if (viewW <= 0 || viewH <= 0) return;
+
+    // Measure at zoom 1 so the bounds are in canvas units.
+    canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
     const bound = skinBg.getBoundingRect();
-    const canvasW = canvas.getWidth();
-    const canvasH = canvas.getHeight();
+    const zoom = Math.min(viewW / bound.width, viewH / bound.height) * 0.85; // padding
+    const clampedZoom = Math.min(Math.max(zoom, MIN_ZOOM), maxZoom);
 
-    const scaleX = canvasW / bound.width;
-    const scaleY = canvasH / bound.height;
-    const zoom = Math.min(scaleX, scaleY) * 0.85; // 85% to give some padding
-    const clampedZoom = Math.min(Math.max(zoom, MIN_ZOOM), MAX_ZOOM);
-
-    // Center on the skin background
+    // Put the skin's center at the center of the visible area.
     const centerX = bound.left + bound.width / 2;
     const centerY = bound.top + bound.height / 2;
-
-    canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
-    canvas.zoomToPoint(new Point(canvasW / 2, canvasH / 2), clampedZoom);
-
-    // Pan so the skin background center is at canvas center
-    const vpt = canvas.viewportTransform;
-    vpt[4] = canvasW / 2 - centerX * clampedZoom;
-    vpt[5] = canvasH / 2 - centerY * clampedZoom;
-    canvas.setViewportTransform(vpt);
+    canvas.setViewportTransform([
+      clampedZoom,
+      0,
+      0,
+      clampedZoom,
+      left + viewW / 2 - centerX * clampedZoom,
+      top + viewH / 2 - centerY * clampedZoom,
+    ]);
 
     canvas.renderAll();
     setZoomLevel(clampedZoom);
   }, []);
+
+  const handleZoomToFit = useCallback(() => zoomToFit(), [zoomToFit]);
 
   useEffect(() => {
     if (canvasRef.current) {
@@ -174,6 +198,8 @@ const CanvasRenderer: React.FC = () => {
       layerManager.setCanvas(canvas);
       canvas.renderAll();
       layerManager.setSkinBackground();
+      // Show the whole skin on start, after the sidebars have laid out.
+      requestAnimationFrame(() => zoomToFit(1));
 
       // Clicking empty canvas or the skin background shows the skin (background) properties
       const selectBackground = () => {
@@ -506,6 +532,11 @@ const CanvasRenderer: React.FC = () => {
       >
         <canvas ref={canvasRef} className="w-full h-full" />
       </div>
+      {!hasLayers && (
+        <p className="pointer-events-none absolute top-6 inset-x-4 text-center text-sm text-muted-foreground">
+          Pick a tool in the bar below, then click on the skin to add a layer.
+        </p>
+      )}
       {/* Tools and zoom share one bottom bar; on narrow windows the zoom
           controls wrap above the tools instead of covering them. */}
       <div className="absolute bottom-4 inset-x-4 z-50 flex flex-wrap-reverse items-center justify-center gap-2 pointer-events-none [&>*]:pointer-events-auto">

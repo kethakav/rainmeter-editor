@@ -12,126 +12,150 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
+import type { SkinMetadata } from "@/services/SkinIniBuilder";
 
 interface ExportModalProps {
+  /** Resolves true when the skin was exported (the dialog then closes). */
   onExport: (
-    metadata: {
-      name: string;
-      author: string;
-      version: string;
-      description: string;
-    },
+    metadata: SkinMetadata,
     allowScrollResize: boolean,
   ) => Promise<boolean>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
+interface ExportSettings extends SkinMetadata {
+  allowScrollResize: boolean;
+}
+
+// The last values are remembered (per machine) so re-exporting is one click.
+const STORAGE_KEY = "rmEditor.exportSettings";
+const EMPTY: ExportSettings = {
+  name: "",
+  author: "",
+  version: "",
+  description: "",
+  allowScrollResize: false,
+};
+
+function loadSettings(): ExportSettings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+    return { ...EMPTY, ...(saved ?? {}) };
+  } catch {
+    return EMPTY;
+  }
+}
+
+function storeSettings(settings: ExportSettings) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Storage unavailable: the fields just won't be remembered.
+  }
+}
+
+const FIELDS: { key: keyof SkinMetadata; label: string; hint?: string }[] = [
+  { key: "name", label: "Name", hint: "Also the skin's folder name" },
+  { key: "author", label: "Author" },
+  { key: "version", label: "Version" },
+  { key: "description", label: "Description" },
+];
+
 const ExportModal: React.FC<ExportModalProps> = ({
   onExport,
   open,
   onOpenChange,
 }) => {
-  const [name, setName] = useState("");
-  const [author, setAuthor] = useState("");
-  const [version, setVersion] = useState("");
-  const [description, setDescription] = useState("");
-  const [allowScrollResize, setAllowScrollResize] = useState(false);
+  const [settings, setSettings] = useState<ExportSettings>(loadSettings);
+  const [exporting, setExporting] = useState(false);
+  const nameMissing = settings.name.trim() === "";
 
-  const handleExport = async () => {
-    const success = await onExport(
-      { name, author, version, description },
-      allowScrollResize,
-    );
-    if (success) {
-      onOpenChange(false);
-      setName("");
-      setAuthor("");
-      setVersion("");
-      setDescription("");
-      setAllowScrollResize(false);
+  const update = <K extends keyof ExportSettings>(
+    key: K,
+    value: ExportSettings[K],
+  ) => setSettings((prev) => ({ ...prev, [key]: value }));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (nameMissing || exporting) return;
+    storeSettings(settings);
+    setExporting(true);
+    try {
+      const { allowScrollResize, ...metadata } = settings;
+      const exported = await onExport(
+        { ...metadata, name: metadata.name.trim() },
+        allowScrollResize,
+      );
+      if (exported) onOpenChange(false);
+    } finally {
+      setExporting(false);
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Export Rainmeter Skin</DialogTitle>
-          <DialogDescription>
-            Enter metadata for your Rainmeter skin. Click export when you're
-            done.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="name" className="text-right">
-              Name
-            </Label>
-            <Input
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="col-span-3"
-            />
-          </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="author" className="text-right">
-              Author
-            </Label>
-            <Input
-              id="author"
-              value={author}
-              onChange={(e) => setAuthor(e.target.value)}
-              className="col-span-3"
-            />
-          </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="version" className="text-right">
-              Version
-            </Label>
-            <Input
-              id="version"
-              value={version}
-              onChange={(e) => setVersion(e.target.value)}
-              className="col-span-3"
-            />
-          </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="description" className="text-right">
-              Description
-            </Label>
-            <Input
-              id="description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="col-span-3"
-            />
-          </div>
-          <Separator />
-          <div className="flex flex-col items-center gap-4 justify-center">
-            <div>
+        <form onSubmit={handleSubmit}>
+          <DialogHeader>
+            <DialogTitle>Export Rainmeter Skin</DialogTitle>
+            <DialogDescription>
+              Enter details for your skin, then choose where to create its
+              folder.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            {FIELDS.map(({ key, label, hint }) => (
+              // The hint gets its own row under the field, so the label is
+              // centered on the field alone.
+              <div
+                key={key}
+                className="grid grid-cols-4 items-center gap-x-4 gap-y-1"
+              >
+                <Label htmlFor={`export-${key}`} className="text-right">
+                  {label}
+                  {key === "name" && (
+                    <span className="text-destructive">*</span>
+                  )}
+                </Label>
+                <Input
+                  id={`export-${key}`}
+                  className="col-span-3"
+                  value={settings[key]}
+                  onChange={(e) => update(key, e.target.value)}
+                  required={key === "name"}
+                  autoFocus={key === "name"}
+                />
+                {hint && (
+                  <p className="col-span-3 col-start-2 text-xs text-muted-foreground">
+                    {hint}
+                  </p>
+                )}
+              </div>
+            ))}
+            <Separator />
+            <div className="flex items-center justify-center gap-2">
               <Checkbox
                 id="allowScrollResize"
-                checked={allowScrollResize}
+                checked={settings.allowScrollResize}
                 onCheckedChange={(checked) =>
-                  setAllowScrollResize(checked as boolean)
+                  update("allowScrollResize", checked === true)
                 }
               />
               <label
                 htmlFor="allowScrollResize"
-                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 ml-2"
+                className="text-sm font-medium leading-none"
               >
                 Allow Mouse Scroll Resize
               </label>
             </div>
           </div>
-        </div>
-        <DialogFooter>
-          <Button type="submit" onClick={handleExport}>
-            Export
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="submit" disabled={nameMissing || exporting}>
+              {exporting ? "Exporting…" : "Export"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

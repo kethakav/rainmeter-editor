@@ -175,6 +175,7 @@ const BarLayerProperties: React.FC = () => {
           <PropertyInput
             id="bar-width"
             label="W"
+            min={1}
             value={barLayerProperties.width}
             onChange={(value) => handleInputChange("width", value)}
           />
@@ -183,6 +184,7 @@ const BarLayerProperties: React.FC = () => {
           <PropertyInput
             id="bar-height"
             label="H"
+            min={1}
             value={barLayerProperties.height}
             onChange={(value) => handleInputChange("height", value)}
           />
@@ -211,6 +213,8 @@ const BarLayerProperties: React.FC = () => {
             <PropertyInput
               id="bar-foreground-opacity"
               label="Opacity"
+              min={0}
+              max={100}
               icon={Blend}
               value={(
                 Number(barLayerProperties.foregroundOpacity) * 100
@@ -250,6 +254,8 @@ const BarLayerProperties: React.FC = () => {
             <PropertyInput
               id="bar-background-opacity"
               label="Opacity"
+              min={0}
+              max={100}
               icon={Blend}
               value={(
                 Number(barLayerProperties.backgroundOpacity) * 100
