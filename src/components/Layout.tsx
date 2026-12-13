@@ -1,7 +1,6 @@
 // src/components/Layout.tsx
 import React from "react";
 import CanvasRenderer from "./CanvasRenderer";
-import Toolbar from "./Toolbar";
 import { Toaster } from "./ui/toaster";
 import { SidebarInset, SidebarProvider } from "./ui/sidebar";
 import SidebarLeft from "./sidebar-left";
@@ -14,7 +13,6 @@ const Layout: React.FC = () => {
       <SidebarLeft />
       <SidebarInset>
         <CanvasRenderer />
-        <Toolbar />
       </SidebarInset>
       <SidebarRight />
       <Toaster />

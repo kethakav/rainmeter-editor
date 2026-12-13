@@ -50,7 +50,7 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
 
   return (
     <TooltipProvider>
-      <div className="absolute bottom-4 right-4 flex items-center gap-1 bg-sidebar-accent border rounded-xl px-2 py-1.5 shadow-sm z-50">
+      <div className="h-14 flex items-center gap-1 bg-sidebar-accent border rounded-xl px-2">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

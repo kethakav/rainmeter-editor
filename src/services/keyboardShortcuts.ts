@@ -1,0 +1,82 @@
+// Editor-wide keyboard shortcuts (tools, delete, nudge). Called from the
+// window keydown listener in CanvasRenderer.
+import type { IText } from "fabric";
+import { layerManager } from "./LayerManager";
+
+// Single-key tool shortcuts. Also shown in the toolbar tooltips.
+export const TOOL_SHORTCUTS: Record<string, string> = {
+  select: "V",
+  text: "T",
+  image: "I",
+  shape: "S",
+  rotator: "R",
+  bar: "B",
+};
+
+const KEY_TO_TOOL = Object.fromEntries(
+  Object.entries(TOOL_SHORTCUTS).map(([tool, key]) => [
+    key.toLowerCase(),
+    tool,
+  ]),
+);
+
+// True while the user is typing in a form field or editing text on the canvas,
+// where keys must keep their normal meaning.
+export function isTypingTarget(e: KeyboardEvent): boolean {
+  const el = e.target as HTMLElement | null;
+  if (
+    el &&
+    (el.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))
+  ) {
+    return true;
+  }
+  const active = layerManager.getCanvas()?.getActiveObject() as
+    Partial<IText> | undefined;
+  return Boolean(active?.isEditing);
+}
+
+// Handles the shortcut if `e` is one. Returns true when it was handled.
+export function handleEditorShortcut(e: KeyboardEvent): boolean {
+  if (isTypingTarget(e)) return false;
+  const canvas = layerManager.getCanvas();
+  const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
+
+  if (e.key === "Delete" || e.key === "Backspace") {
+    if (layerManager.getSelectedLayers().length === 0) return false;
+    layerManager.removeSelectedLayers();
+    return true;
+  }
+
+  const arrows: Record<string, [number, number]> = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+  };
+  if (e.key in arrows && !hasModifier) {
+    if (layerManager.getSelectedLayers().length === 0) return false;
+    const step = e.shiftKey ? 10 : 1;
+    const [dx, dy] = arrows[e.key];
+    layerManager.nudgeSelectedLayers(dx * step, dy * step);
+    return true;
+  }
+
+  if (e.key === "Escape") {
+    if (layerManager.activeTool !== "select") {
+      layerManager.setActiveTool("select");
+    } else {
+      canvas?.discardActiveObject();
+      canvas?.renderAll();
+    }
+    return true;
+  }
+
+  const tool = KEY_TO_TOOL[e.key.toLowerCase()];
+  if (tool && !hasModifier && !e.shiftKey) {
+    layerManager.setActiveTool(tool);
+    return true;
+  }
+
+  return false;
+}

@@ -5,6 +5,11 @@ import { layerManager } from "@/services/LayerManager";
 import { useLayerContext } from "@/context/LayerContext";
 import { useTheme } from "./theme-provider";
 import ZoomControl from "./ZoomControl";
+import Toolbar from "./Toolbar";
+import {
+  handleEditorShortcut,
+  isTypingTarget,
+} from "@/services/keyboardShortcuts";
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 5;
@@ -395,6 +400,11 @@ const CanvasRenderer: React.FC = () => {
 
       // Keyboard event handlers for space bar panning
       const handleKeyDown = (e: KeyboardEvent) => {
+        if (handleEditorShortcut(e)) {
+          e.preventDefault();
+          return;
+        }
+        if (isTypingTarget(e)) return;
         if (e.code === "Space" && !spaceHeldRef.current) {
           spaceHeldRef.current = true;
           if (canvas) {
@@ -496,14 +506,19 @@ const CanvasRenderer: React.FC = () => {
       >
         <canvas ref={canvasRef} className="w-full h-full" />
       </div>
-      <ZoomControl
-        zoom={zoomLevel}
-        onZoomChange={handleZoomFromControl}
-        onResetZoom={handleResetZoom}
-        onZoomToFit={handleZoomToFit}
-        min={MIN_ZOOM}
-        max={MAX_ZOOM}
-      />
+      {/* Tools and zoom share one bottom bar; on narrow windows the zoom
+          controls wrap above the tools instead of covering them. */}
+      <div className="absolute bottom-4 inset-x-4 z-50 flex flex-wrap-reverse items-center justify-center gap-2 pointer-events-none [&>*]:pointer-events-auto">
+        <Toolbar />
+        <ZoomControl
+          zoom={zoomLevel}
+          onZoomChange={handleZoomFromControl}
+          onResetZoom={handleResetZoom}
+          onZoomToFit={handleZoomToFit}
+          min={MIN_ZOOM}
+          max={MAX_ZOOM}
+        />
+      </div>
     </div>
   );
 };
