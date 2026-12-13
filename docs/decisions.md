@@ -8,6 +8,15 @@ Add an entry in the same commit as the change when a choice isn't obvious from
 the code: what was decided, why, and what would break if it were undone.
 Newest first. If a decision is reversed, edit its entry instead of deleting it.
 
+## Bar layers set a top-left origin explicitly
+
+`LayerManager.addBarLayer`. Fabric 7 changed the default `originX`/`originY`
+from left/top to center. The bar's two rects and their group set
+`originX: "left"`, `originY: "top"` so the foreground (the filled part) starts
+at the background's left edge, as a Rainmeter Bar meter does, and so the
+group's `left`/`top` is the top-left corner that `SkinIniBuilder` exports as
+X/Y and the Bar panel shows. Removing these makes the bar centered again.
+
 ## Closing the window always works, even if the unsaved-changes check fails
 
 `CloseGuard.ts`. Once a close-requested listener exists, Tauri no longer
