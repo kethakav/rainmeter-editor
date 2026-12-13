@@ -14,6 +14,7 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [layers] Save Project / Import Project buttons save and open `.rmproj` files (versioned JSON: background, layers, Fabric object data; images by path). Opening warns about unsaved changes. Pure `ProjectSerializer.ts` + round-trip tests, I/O in `ProjectIO.ts`, `LayerManager.loadProject`/`hasUnsavedChanges`
 - [canvas] `npm run dev` runs in a plain browser with a Tauri mock (`src/dev/tauriBrowserMock.ts`, dev only); `.claude/launch.json` (40d763a)
 - [build] Remove 29 debug `console.log` calls; ESLint warns on new ones; drop unused version state in sidebar-right (1615ea2)
 - [ui] Measure dropdowns render from the measure tables; same IDs, labels, order (0a08cbe)

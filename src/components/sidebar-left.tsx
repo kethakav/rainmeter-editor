@@ -45,6 +45,8 @@ import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { Type, Image, Gauge, Minus, Trash, Square } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { version } from "../../package.json";
+import { useToast } from "@/hooks/use-toast";
+import { fileNameOf, openProject, saveProject } from "@/services/ProjectIO";
 
 interface Layer {
   id: string;
@@ -182,6 +184,50 @@ const SidebarLeft: React.FC = () => {
   const handleDeleteLayer = () => {
     setLayers(layerManager.getLayers().reverse());
   };
+
+  const { toast } = useToast();
+  const [projectBusy, setProjectBusy] = useState(false);
+
+  const handleSaveProject = async () => {
+    if (projectBusy) return;
+    setProjectBusy(true);
+    try {
+      const path = await saveProject();
+      if (path) {
+        toast({ title: "Project saved", description: fileNameOf(path) });
+      }
+    } catch (error) {
+      console.error("Failed to save project:", error);
+      toast({
+        title: "Could not save the project",
+        description: String(error instanceof Error ? error.message : error),
+        variant: "destructive",
+      });
+    } finally {
+      setProjectBusy(false);
+    }
+  };
+
+  const handleOpenProject = async () => {
+    if (projectBusy) return;
+    setProjectBusy(true);
+    try {
+      const path = await openProject();
+      if (path) {
+        setSelectedLayer(null);
+        toast({ title: "Project opened", description: fileNameOf(path) });
+      }
+    } catch (error) {
+      console.error("Failed to open project:", error);
+      toast({
+        title: "Could not open the project",
+        description: String(error instanceof Error ? error.message : error),
+        variant: "destructive",
+      });
+    } finally {
+      setProjectBusy(false);
+    }
+  };
   return (
     <Sidebar>
       <SidebarHeader>
@@ -211,23 +257,27 @@ const SidebarLeft: React.FC = () => {
         <SidebarSeparator className="mx-0" />
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton>
+            <SidebarMenuButton
+              onClick={handleSaveProject}
+              disabled={projectBusy}
+              tooltip="Save the project to a .rmproj file"
+            >
               <span>
                 <Save style={{ width: "18px" }} />
               </span>
-              <span className="text-xs font-semibold">
-                Save Project (Coming Soon)
-              </span>
+              <span className="text-xs font-semibold">Save Project</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton>
+            <SidebarMenuButton
+              onClick={handleOpenProject}
+              disabled={projectBusy}
+              tooltip="Open a .rmproj project file"
+            >
               <span>
                 <Import style={{ width: "18px" }} />
               </span>
-              <span className="text-xs font-semibold">
-                Import Project (Coming Soon)
-              </span>
+              <span className="text-xs font-semibold">Import Project</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

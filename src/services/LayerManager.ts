@@ -3,6 +3,7 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import { join, resourceDir } from "@tauri-apps/api/path";
 import {
+  ActiveSelection,
   Canvas,
   Circle,
   FabricObject,
@@ -14,6 +15,7 @@ import {
   Group,
   Line,
   Text,
+  util,
 } from "fabric";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { SingleFontLoad } from "./singleFontLoad";
@@ -23,6 +25,25 @@ import {
   LayerType,
   ShapeSubType,
 } from "@/types/layers";
+import {
+  ProjectFile,
+  projectFontFamilies,
+  restoreProject,
+  SavedBackground,
+  serializeProject,
+} from "./ProjectSerializer";
+
+/** LayerConfig fields that addLayer otherwise fills with defaults (used on load). */
+export interface AddLayerOptions {
+  id?: string;
+  name?: string;
+  visible?: boolean;
+  locked?: boolean;
+  measure?: string;
+  fontName?: string;
+  /** Select the new layer (default true). */
+  select?: boolean;
+}
 
 class LayerManager {
   private static instance: LayerManager | null = null;
@@ -108,6 +129,7 @@ class LayerManager {
       this.canvas.sendObjectToBack(backgroundGroup);
       this.canvas.add(backgroundGroup);
       this.canvas.renderAll();
+      this.markSaved(); // An empty new project has nothing to lose.
     }
   }
 
@@ -172,16 +194,17 @@ class LayerManager {
     imageSrc: string = "",
     UIElements: FabricObject = new Group(),
     properties: LayerProperties[] = [],
+    options: AddLayerOptions = {},
   ) {
     if (this.canvas) {
       const newLayer: LayerConfig = {
-        id: this.generateUniqueId(),
+        id: options.id ?? this.generateUniqueId(),
         // mmtype,
         type,
         fabricObject,
-        visible: true,
-        locked: false,
-        name: this.generateLayerName(type),
+        visible: options.visible ?? true,
+        locked: options.locked ?? false,
+        name: options.name ?? this.generateLayerName(type),
         measure: "",
         fontName: "null",
         imageSrc: imageSrc,
@@ -196,6 +219,8 @@ class LayerManager {
       if (type === LayerType.ROTATOR) {
         newLayer.measure = "rotator-time-second";
       }
+      if (options.measure !== undefined) newLayer.measure = options.measure;
+      if (options.fontName !== undefined) newLayer.fontName = options.fontName;
 
       // Add to canvas and layers array
       this.canvas.add(fabricObject);
@@ -204,7 +229,7 @@ class LayerManager {
       this.notifyListeners();
 
       // Select the newly added layer
-      this.selectLayer(newLayer.id);
+      if (options.select ?? true) this.selectLayer(newLayer.id);
 
       //   return newLayer;
     }
@@ -880,6 +905,146 @@ class LayerManager {
       this.canvas.renderAll();
     } else {
       console.warn("Canvas is not set. Unable to update layer order.");
+    }
+  }
+
+  // Project save/load ========================================================
+
+  /** JSON of the last saved/loaded state; null until the first baseline. */
+  private savedSnapshot: string | null = null;
+
+  /** Serialize the whole editor state (see ProjectSerializer). */
+  public getProjectSnapshot(): ProjectFile {
+    const canvas = this.canvas;
+    const active = canvas?.getActiveObject();
+    // Objects inside a multi-selection report coordinates relative to it, so
+    // dissolve it while serializing and select the same objects again after.
+    if (canvas && active instanceof ActiveSelection) {
+      const objects = active.getObjects();
+      canvas.discardActiveObject();
+      const snapshot = this.serializeState();
+      canvas.setActiveObject(new ActiveSelection(objects, { canvas }));
+      canvas.requestRenderAll();
+      return snapshot;
+    }
+    return this.serializeState();
+  }
+
+  private serializeState(): ProjectFile {
+    return serializeProject({
+      layers: this.layers,
+      background: this.skinBackground as Group | null,
+    });
+  }
+
+  /** Record the current (or given) state as saved. */
+  public markSaved(snapshot: ProjectFile = this.getProjectSnapshot()) {
+    this.savedSnapshot = JSON.stringify(snapshot);
+  }
+
+  /**
+   * True if the editor state differs from the last save/load. Compares full
+   * snapshots, so edits made directly on Fabric objects by the property panels
+   * count too, and undoing a change by hand clears it.
+   */
+  public hasUnsavedChanges(): boolean {
+    if (this.savedSnapshot === null) return this.layers.length > 0;
+    return JSON.stringify(this.getProjectSnapshot()) !== this.savedSnapshot;
+  }
+
+  /** Remove every layer (the skin background stays). */
+  public clearLayers() {
+    if (!this.canvas) return;
+    this.canvas.discardActiveObject();
+    for (const layer of this.layers) {
+      this.canvas.remove(layer.fabricObject);
+      this.canvas.remove(layer.UIElements);
+    }
+    this.layers = [];
+    for (const type of Object.values(LayerType)) this.layerCounts[type] = 0;
+    this.canvas.requestRenderAll();
+    this.notifyListeners();
+  }
+
+  /**
+   * Replace the current project. All objects are rebuilt before anything is
+   * cleared, so a project that fails to load leaves the canvas as it was.
+   */
+  public async loadProject(project: ProjectFile) {
+    const canvas = this.canvas;
+    if (!canvas) throw new Error("The canvas is not ready yet.");
+
+    // Load custom fonts first so text is measured with the right font.
+    for (const family of projectFontFamilies(project)) {
+      await SingleFontLoad(family);
+    }
+
+    const { background, layers } = await restoreProject<FabricObject>(project, {
+      toAssetUrl: (path) => convertFileSrc(path),
+      reviveObject: async (data) => {
+        const [object] = await util.enlivenObjects<FabricObject>([data]);
+        return object;
+      },
+    });
+
+    this.clearLayers();
+    if (background) this.applySkinBackground(background);
+
+    for (const layer of layers) {
+      this.addLayer(
+        layer.type,
+        layer.fabricObject,
+        layer.imageSrc,
+        layer.UIElements ?? new Group(),
+        layer.properties,
+        {
+          id: layer.id,
+          name: layer.name,
+          visible: layer.visible,
+          locked: layer.locked,
+          measure: layer.measure,
+          fontName: layer.fontName,
+          select: false,
+        },
+      );
+      layer.fabricObject.setCoords();
+    }
+    this.syncLayerCounts();
+
+    canvas.discardActiveObject();
+    canvas.requestRenderAll();
+    this.notifyListeners();
+    this.markSaved();
+  }
+
+  private applySkinBackground(bg: SavedBackground) {
+    const group = this.skinBackground as Group | null;
+    const rect = group?._objects[0] as Rect | undefined;
+    if (!group || !rect) return;
+    // Same steps as SkinProperties: resize the rect, then the group.
+    rect.set({
+      width: bg.rectWidth,
+      height: bg.rectHeight,
+      left: 0,
+      top: 0,
+      fill: bg.fill,
+    });
+    group.set({
+      left: bg.left,
+      top: bg.top,
+      width: bg.width,
+      height: bg.height,
+    });
+    rect.setCoords();
+    group.setCoords();
+  }
+
+  // Continue numbering after the highest loaded name, e.g. "Text3" -> Text4.
+  private syncLayerCounts() {
+    for (const type of Object.values(LayerType)) this.layerCounts[type] = 0;
+    for (const layer of this.layers) {
+      const n = Number(layer.name.match(/(\d+)$/)?.[1] ?? 0);
+      this.layerCounts[layer.type] = Math.max(this.layerCounts[layer.type], n);
     }
   }
 

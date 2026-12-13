@@ -37,6 +37,7 @@ export function installTauriBrowserMock() {
 
       // @tauri-apps/plugin-dialog: behave as if the user cancelled
       case "plugin:dialog|open":
+      case "plugin:dialog|save":
         return null as never;
       case "plugin:dialog|ask":
       case "plugin:dialog|confirm":
