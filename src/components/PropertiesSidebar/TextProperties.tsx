@@ -342,6 +342,8 @@ const TextLayerProperties: React.FC = () => {
             <PropertyInput
               id="text-opacity"
               label="Opacity"
+              min={0}
+              max={100}
               icon={Blend}
               value={(Number(textLayerProperties.opacity) * 100).toString()} // Display as percentage
               onChange={(value) =>
@@ -369,13 +371,18 @@ const TextLayerProperties: React.FC = () => {
           <Select
             value={textLayerProperties.font}
             onValueChange={handleInputChange.bind(null, "font") as any}
-            defaultValue="Times New Roman"
           >
             <SelectTrigger id="font-select" className="w-52 shadow-none">
-              <SelectValue placeholder="Times New Roman" />
+              <SelectValue placeholder="Choose a font" />
             </SelectTrigger>
             <SelectContent>
-              {systemFonts.map((font) => (
+              {/* Always list the layer's current font (e.g. the bundled
+                  default), even if it isn't among the scanned fonts. */}
+              {[
+                ...new Set(
+                  [textLayerProperties.font, ...systemFonts].filter(Boolean),
+                ),
+              ].map((font) => (
                 <SelectItem key={font} value={font}>
                   {font}
                 </SelectItem>
@@ -386,6 +393,7 @@ const TextLayerProperties: React.FC = () => {
           <PropertyInput
             id="text-font-size"
             label="Font Size"
+            min={1}
             icon={Type}
             value={textLayerProperties.fontSize}
             onChange={(value) => handleInputChange("fontSize", value)}
@@ -410,8 +418,6 @@ const TextLayerProperties: React.FC = () => {
               <SelectItem value="time-date">Time/Date</SelectItem>
               <SelectItem value="cpu">CPU</SelectItem>
               <SelectItem value="disk">Disk</SelectItem>
-              <SelectItem value="ram">RAM (Coming Soon)</SelectItem>
-              <SelectItem value="network">Network (Coming Soon)</SelectItem>
             </SelectContent>
           </Select>
         </div>

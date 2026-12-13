@@ -9,7 +9,6 @@ import {
   SidebarSeparator,
 } from "../ui/sidebar";
 import PropertyInput from "../customUI/PropertyInput";
-import { Card } from "../ui/card";
 
 const SkinProperties: React.FC = () => {
   const canvas = layerManager.getCanvas();
@@ -142,6 +141,7 @@ const SkinProperties: React.FC = () => {
           <PropertyInput
             id="skin-width"
             label="W"
+            min={1}
             value={skinProperties.width}
             onChange={(value) => handleInputChange("width", value)}
           />
@@ -149,6 +149,7 @@ const SkinProperties: React.FC = () => {
           <PropertyInput
             id="skin-height"
             label="H"
+            min={1}
             value={skinProperties.height}
             onChange={(value) => handleInputChange("height", value)}
           />
@@ -173,20 +174,10 @@ const SkinProperties: React.FC = () => {
             </Label>
           </div>
         </div>
-      </SidebarGroup>
-      <SidebarGroup>
-        <Card className="shadow-none bg-sidebar">
-          <div className="p-4">
-            <p className="text-sm">
-              When designing a Rainmeter skin, the background color you see in
-              the editor is just a visual reference to help you during
-              development. You can set this color to match your desktop's color
-              scheme to better visualize how the skin will look, but this color
-              won't be included in the final skin - the background will be
-              transparent when you actually use it on your desktop.
-            </p>
-          </div>
-        </Card>
+        {/* Match your wallpaper to preview the skin; it isn't exported. */}
+        <p className="px-2 text-xs text-muted-foreground">
+          Preview only. In Rainmeter the skin background is transparent.
+        </p>
       </SidebarGroup>
     </div>
     // <Card className='w-50 m-4 rounded-2xl'>

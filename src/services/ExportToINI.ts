@@ -2,7 +2,7 @@
 // Filesystem side of skin export; INI generation lives in SkinIniBuilder.ts.
 import { copyFile } from "@tauri-apps/plugin-fs";
 import { layerManager } from "./LayerManager";
-import { open } from "@tauri-apps/plugin-dialog";
+import { ask, open } from "@tauri-apps/plugin-dialog";
 import { mkdir, writeFile, exists } from "@tauri-apps/plugin-fs";
 import { localFontManager } from "./LocalFontManager";
 import { buildSkinIni, SkinMetadata } from "./SkinIniBuilder";
@@ -43,78 +43,59 @@ export const exportSkin = async (
     }
   }
 
-  // Check and copy the images
-  imagesToCopy.forEach(async (image, index) => {
-    // const imageExists = await imageExistsInPublic(image);
-    const sourcePath = image;
-    const destinationPath = `${resourcePath}/Images/${index.toString() + ".png"}`;
-    await copyFile(sourcePath, destinationPath);
-  });
+  // Copy the images (awaited, so a failed copy fails the export)
+  for (const [index, image] of imagesToCopy.entries()) {
+    await copyFile(image, `${resourcePath}/Images/${index}.png`);
+  }
 
   return ini;
 };
 
-export const handleCreateDirectory = async (
-  metadata: {
-    name: string;
-    author: string;
-    version: string;
-    description: string;
-  },
-  allowScrollResize: boolean,
-): Promise<boolean> => {
-  // Open dialog for the user to select a directory
+export type ExportResult =
+  { status: "exported"; path: string } | { status: "cancelled" };
 
-  const selectedDirectory = await open({
-    title: "Select a Directory",
+// Characters Windows doesn't allow in folder names.
+const INVALID_NAME_CHARS = /[<>:"/\\|?*]/g;
+
+export const skinFolderName = (name: string) =>
+  name.trim().replace(INVALID_NAME_CHARS, "_") || "rmEditorSkin";
+
+/**
+ * Ask for a parent folder and export the skin into `<parent>/<skin name>`.
+ * If that folder exists, ask before writing into it. Throws on I/O errors.
+ */
+export const exportSkinToFolder = async (
+  metadata: SkinMetadata,
+  allowScrollResize: boolean,
+): Promise<ExportResult> => {
+  const parent = await open({
+    title: "Choose where to create the skin folder",
     directory: true,
   });
+  if (typeof parent !== "string") return { status: "cancelled" };
 
-  let newDirectoryName = "rmEditorSkin";
+  const folderName = skinFolderName(metadata.name);
+  const skinPath = `${parent}/${folderName}`;
 
-  if (selectedDirectory) {
-    // Specify the new directory name
-    if (metadata.name !== "") {
-      newDirectoryName = metadata.name;
-    }
-    const newDirectoryPath = `${selectedDirectory}/${newDirectoryName}`;
-
-    const resDirectory = "@Resources";
-    const ResDirectoryPath = `${newDirectoryPath}/${resDirectory}`;
-    const FontDirectoryPath = `${newDirectoryPath}/${resDirectory}/Fonts`;
-    const ImageDirectoryPath = `${newDirectoryPath}/${resDirectory}/Images`;
-
-    // Create the new directory
-    try {
-      await mkdir(newDirectoryPath);
-      await mkdir(ResDirectoryPath);
-      await mkdir(FontDirectoryPath);
-      await mkdir(ImageDirectoryPath);
-
-      const iniContent = await exportSkin(
-        ResDirectoryPath,
-        metadata,
-        allowScrollResize,
-      );
-
-      // await copyFile(await resourceDir() + "/_up_/public/fonts/Tuesday Night.otf", `${FontDirectoryPath}/Tuesday Night.otf`);
-
-      // Create the sample .txt file in the new directory
-      const sampleFilePath = `${newDirectoryPath}/skin.ini`; // Specify the file path
-      const sampleContent = iniContent; // Content for the sample file
-
-      // Convert string to Uint8Array
-      const encoder = new TextEncoder();
-      const encodedContent = encoder.encode(sampleContent);
-
-      await writeFile(sampleFilePath, encodedContent);
-
-      return true;
-    } catch (error) {
-      console.error("Failed to create directory or file:", error);
-      return false;
-    }
+  if (await exists(skinPath)) {
+    const replace = await ask(
+      `A folder named "${folderName}" already exists there. Replace its skin.ini and copy the fonts and images into it?`,
+      {
+        title: "Skin folder already exists",
+        kind: "warning",
+        okLabel: "Replace",
+        cancelLabel: "Cancel",
+      },
+    );
+    if (!replace) return { status: "cancelled" };
   }
 
-  return false;
+  const resourcesPath = `${skinPath}/@Resources`;
+  await mkdir(`${resourcesPath}/Fonts`, { recursive: true });
+  await mkdir(`${resourcesPath}/Images`, { recursive: true });
+
+  const ini = await exportSkin(resourcesPath, metadata, allowScrollResize);
+  await writeFile(`${skinPath}/skin.ini`, new TextEncoder().encode(ini));
+
+  return { status: "exported", path: skinPath };
 };

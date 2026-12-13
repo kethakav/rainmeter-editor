@@ -286,6 +286,7 @@ const ShapeLayerProperties: React.FC = () => {
           <PropertyInput
             id="shape-width"
             label={isLine ? "Length" : "W"}
+            min={1}
             value={shapeLayerProperties.width}
             onChange={(value) => handleInputChange("width", value)}
           />
@@ -294,6 +295,7 @@ const ShapeLayerProperties: React.FC = () => {
             <PropertyInput
               id="shape-height"
               label="H"
+              min={1}
               value={shapeLayerProperties.height}
               onChange={(value) => handleInputChange("height", value)}
             />
@@ -313,6 +315,7 @@ const ShapeLayerProperties: React.FC = () => {
             <PropertyInput
               id="shape-corner-radius"
               label="Radius"
+              min={0}
               value={shapeLayerProperties.cornerRadius}
               onChange={(value) => handleInputChange("cornerRadius", value)}
             />
@@ -347,6 +350,8 @@ const ShapeLayerProperties: React.FC = () => {
             <PropertyInput
               id="shape-fill-opacity"
               label="Opacity"
+              min={0}
+              max={100}
               icon={Blend}
               value={Math.round(
                 Number(shapeLayerProperties.fillOpacity) * 100,
@@ -383,6 +388,7 @@ const ShapeLayerProperties: React.FC = () => {
               <PropertyInput
                 id="shape-stroke-width"
                 label="Width"
+                min={0}
                 value={shapeLayerProperties.strokeWidth}
                 onChange={(value) => handleInputChange("strokeWidth", value)}
               />
@@ -393,6 +399,8 @@ const ShapeLayerProperties: React.FC = () => {
                 <PropertyInput
                   id="shape-stroke-opacity"
                   label="Opacity"
+                  min={0}
+                  max={100}
                   icon={Blend}
                   value={Math.round(
                     Number(shapeLayerProperties.strokeOpacity) * 100,
@@ -419,6 +427,7 @@ const ShapeLayerProperties: React.FC = () => {
               <PropertyInput
                 id="shape-stroke-width"
                 label="Width"
+                min={0}
                 value={shapeLayerProperties.strokeWidth}
                 onChange={(value) => handleInputChange("strokeWidth", value)}
               />

@@ -14,6 +14,12 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [ui] Window title is "Rainmeter Editor"; removed the "Coming Soon" RAM/Network measure entries and Account footer; background color note shortened to one line; unused `Topbar.tsx` deleted
+- [ui] Number fields have limits (sizes and font size at least 1, opacity 0-100, radius and stroke at least 0); out-of-range input is clamped on blur
+- [export] Export dialog: Name is required, Enter submits, fields are remembered, cancelling the folder picker no longer shows "Export Failed", an existing skin folder asks before being overwritten, and errors show the real message
+- [export] Images are copied before the export reports success (the copies weren't awaited)
+- [canvas] The skin is fitted into the visible canvas area on start (never enlarged), and Zoom to Fit uses the visible area instead of the whole canvas element; an empty canvas shows a how-to hint
+- [text] The font dropdown always lists the layer's current font, so it's no longer blank for the default font
 - [canvas] Undo/redo (Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z, buttons beside Export) for every editor change, up to 100 steps; restores project snapshots (`undoRedo.ts`, `History.ts`)
 - [export] Bar meters export the foreground color as `BarColor` and the background as `SolidColor`; they were swapped since the bar was added
 - [bar] New bars are anchored top-left again: since Fabric 7 the background and foreground were centered on the click point and the foreground was centered on the background, and export X/Y were off by half the bar's size

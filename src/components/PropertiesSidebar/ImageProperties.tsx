@@ -161,6 +161,7 @@ const ImageLayerProperties: React.FC = () => {
           <PropertyInput
             id="image-width"
             label="W"
+            min={1}
             value={imageLayerProperties.width}
             onChange={(value) => handleInputChange("width", value)}
           />
@@ -169,6 +170,7 @@ const ImageLayerProperties: React.FC = () => {
           <PropertyInput
             id="image-height"
             label="H"
+            min={1}
             value={imageLayerProperties.height}
             onChange={(value) => handleInputChange("height", value)}
           />

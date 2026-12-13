@@ -349,8 +349,6 @@ const RotatorLayerProperties: React.FC = () => {
               <SelectItem value="time">Time</SelectItem>
               <SelectItem value="cpu">CPU</SelectItem>
               <SelectItem value="disk">Disk</SelectItem>
-              <SelectItem value="ram">RAM (Coming Soon)</SelectItem>
-              <SelectItem value="network">Network (Coming Soon)</SelectItem>
             </SelectContent>
           </Select>
         </div>

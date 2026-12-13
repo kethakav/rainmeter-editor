@@ -16,6 +16,10 @@ interface PropertyInputProps {
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  /** Lowest allowed value; smaller input is raised to it when the field loses focus. */
+  min?: number;
+  /** Highest allowed value; larger input is lowered to it when the field loses focus. */
+  max?: number;
 }
 
 const isNumber = (text: string) =>
@@ -25,9 +29,9 @@ const isNumber = (text: string) =>
 const formatValue = (value: string) =>
   isNumber(value) ? String(Math.round(Number(value) * 100) / 100) : value;
 
-// Numeric property field. Only valid numbers reach onChange; anything else is
-// reverted when the field loses focus. ArrowUp/ArrowDown step the value
-// (Shift: 10, Alt: 0.1) and Enter commits.
+// Numeric property field. Only valid numbers within [min, max] reach onChange.
+// On blur, out-of-range numbers are clamped and anything else is reverted.
+// ArrowUp/ArrowDown step the value (Shift: 10, Alt: 0.1) and Enter commits.
 const PropertyInput: React.FC<PropertyInputProps> = ({
   id,
   label,
@@ -35,6 +39,8 @@ const PropertyInput: React.FC<PropertyInputProps> = ({
   value,
   onChange,
   className,
+  min = -Infinity,
+  max = Infinity,
 }) => {
   // While focused the field shows what the user typed; otherwise it follows
   // `value` (canvas drags, layer switches).
@@ -42,9 +48,20 @@ const PropertyInput: React.FC<PropertyInputProps> = ({
   const [typed, setTyped] = useState("");
   const draft = focused ? typed : formatValue(value);
 
+  const inRange = (text: string) =>
+    isNumber(text) && Number(text) >= min && Number(text) <= max;
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
+
   const commit = (text: string) => {
     setTyped(text);
-    if (isNumber(text)) onChange(text.trim());
+    if (inRange(text)) onChange(text.trim());
+  };
+
+  const handleBlur = () => {
+    if (isNumber(typed) && !inRange(typed)) {
+      onChange(String(clamp(Number(typed))));
+    }
+    setFocused(false);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -61,7 +78,7 @@ const PropertyInput: React.FC<PropertyInputProps> = ({
       const step = e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
       const base = isNumber(draft) ? Number(draft) : Number(value) || 0;
       const next = base + (e.key === "ArrowUp" ? step : -step);
-      commit(String(Math.round(next * 100) / 100));
+      commit(String(clamp(Math.round(next * 100) / 100)));
     }
   };
 
@@ -94,11 +111,11 @@ const PropertyInput: React.FC<PropertyInputProps> = ({
             setTyped(formatValue(value));
             setFocused(true);
           }}
-          onBlur={() => setFocused(false)}
+          onBlur={handleBlur}
           onKeyDown={handleKeyDown}
-          aria-invalid={!isNumber(draft)}
+          aria-invalid={!inRange(draft)}
           className={`w-16 h-8 border-none shadow-none pl-0 mb-0.5 focus-visible:ring-transparent ${
-            isNumber(draft) ? "" : "text-destructive"
+            inRange(draft) ? "" : "text-destructive"
           }`}
         />
       </div>
