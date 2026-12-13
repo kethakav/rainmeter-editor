@@ -106,25 +106,31 @@ const ExportModal: React.FC<ExportModalProps> = ({
           </DialogHeader>
           <div className="grid gap-4 py-4">
             {FIELDS.map(({ key, label, hint }) => (
-              <div key={key} className="grid grid-cols-4 items-center gap-4">
+              // The hint gets its own row under the field, so the label is
+              // centered on the field alone.
+              <div
+                key={key}
+                className="grid grid-cols-4 items-center gap-x-4 gap-y-1"
+              >
                 <Label htmlFor={`export-${key}`} className="text-right">
                   {label}
                   {key === "name" && (
                     <span className="text-destructive">*</span>
                   )}
                 </Label>
-                <div className="col-span-3">
-                  <Input
-                    id={`export-${key}`}
-                    value={settings[key]}
-                    onChange={(e) => update(key, e.target.value)}
-                    required={key === "name"}
-                    autoFocus={key === "name"}
-                  />
-                  {hint && (
-                    <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
-                  )}
-                </div>
+                <Input
+                  id={`export-${key}`}
+                  className="col-span-3"
+                  value={settings[key]}
+                  onChange={(e) => update(key, e.target.value)}
+                  required={key === "name"}
+                  autoFocus={key === "name"}
+                />
+                {hint && (
+                  <p className="col-span-3 col-start-2 text-xs text-muted-foreground">
+                    {hint}
+                  </p>
+                )}
               </div>
             ))}
             <Separator />
