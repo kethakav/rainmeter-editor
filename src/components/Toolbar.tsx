@@ -26,7 +26,15 @@ import {
   Slash,
   Shapes,
   ChevronDown,
+  Undo2,
+  Redo2,
 } from "lucide-react";
+import {
+  getUndoState,
+  redo,
+  subscribeToUndoState,
+  undo,
+} from "@/services/undoRedo";
 
 const Toolbar: React.FC = () => {
   const [selectedTool, setSelectedTool] = useState<string>("select");
@@ -75,6 +83,9 @@ const Toolbar: React.FC = () => {
     layerManager.setActiveTool("shape");
   };
 
+  const [undoState, setUndoState] = useState(getUndoState);
+  useEffect(() => subscribeToUndoState(() => setUndoState(getUndoState())), []);
+
   const isSelected = (tool: string) => selectedTool === tool;
 
   const shapeIcon = () => {
@@ -97,6 +108,39 @@ const Toolbar: React.FC = () => {
       <div className="flex items-center justify-center">
         <div className="h-14 w-fit bg-sidebar-accent border rounded-xl shadow-none flex items-center justify-between px-3">
           <div className="flex items-center justify-center space-x-2">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => void undo()}
+                  disabled={!undoState.canUndo}
+                >
+                  <Undo2 />
+                  <span className="sr-only">Undo</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Undo (Ctrl+Z)</p>
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => void redo()}
+                  disabled={!undoState.canRedo}
+                >
+                  <Redo2 />
+                  <span className="sr-only">Redo</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Redo (Ctrl+Y)</p>
+              </TooltipContent>
+            </Tooltip>
+            <div className="w-px h-6 bg-border" />
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button

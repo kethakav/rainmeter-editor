@@ -14,6 +14,8 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [canvas] Undo/redo (Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z, toolbar buttons) for every editor change, up to 100 steps; restores project snapshots (`undoRedo.ts`, `History.ts`)
+
 - [docs] `docs/project-format.md` (the `.rmproj` format and how to change it) and `docs/decisions.md` (why non-obvious things are built as they are); CLAUDE.md points to both; roadmap item 9 done
 - [layers] Ctrl+S / Ctrl+O save and open projects (also while typing in a field); toasts shared with the sidebar buttons in `projectActions.ts`
 - [tests] Saved v1 example project (`__fixtures__/project-v1.rmproj`) must keep opening and exporting the same INI

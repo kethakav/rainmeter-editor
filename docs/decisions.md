@@ -8,6 +8,25 @@ Add an entry in the same commit as the change when a choice isn't obvious from
 the code: what was decided, why, and what would break if it were undone.
 Newest first. If a decision is reversed, edit its entry instead of deleting it.
 
+## Undo/redo stores whole-project snapshots, recorded after interactions
+
+`undoRedo.ts` + `History.ts`. Each step is the JSON from
+`getProjectSnapshot()`, restored with `loadProject(..., { isUndoStep: true })`.
+There are no per-action commands, because the property panels change Fabric
+objects directly and fire no LayerManager events: commands would miss most
+edits. A step is recorded 300 ms after the last `pointerup`/`keyup`/`change`
+on the page or layer-list change, and only if the snapshot differs, so a drag
+or a burst of typing becomes one step. It never records on canvas renders:
+taking a snapshot with a multi-selection dissolves and rebuilds the selection,
+which renders, which would record again in a loop. For the same reason
+background captures skip while a multi-selection is active; undo/redo capture
+it right before stepping. An undo step keeps the saved baseline, so undoing
+back to the saved state clears the unsaved-changes warning. After a restore the
+rebuilt state is re-serialized into the history, so tiny number differences
+from Fabric don't count as a new edit and wipe the redo steps. Restores rebuild
+every object, which is fine for skin-sized projects; if projects get large,
+diff the snapshots instead.
+
 ## Closing the window always works, even if the unsaved-changes check fails
 
 `CloseGuard.ts`. Once a close-requested listener exists, Tauri no longer
