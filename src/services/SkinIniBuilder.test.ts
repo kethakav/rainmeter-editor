@@ -11,6 +11,7 @@ import {
   ExportLayer,
   SkinBackgroundBounds,
 } from "./SkinIniBuilder";
+import { BAR_MEASURES, ROTATOR_MEASURES, TEXT_MEASURES } from "./measures";
 
 const metadata = {
   name: "Test Skin",
@@ -189,38 +190,7 @@ describe("buildSkinIni", () => {
   });
 
   it("exports every text measure", async () => {
-    const measures = [
-      "date-yyyy-mm-dd",
-      "date-mm-dd-yy",
-      "date-month-number",
-      "date-month-full",
-      "date-month-short",
-      "date-day-number",
-      "date-day-full",
-      "date-day-short",
-      "date-year-short",
-      "date-year-full",
-      "time-hour-minute-24",
-      "time-hour-minute-12",
-      "time-hour-24",
-      "time-hour-12",
-      "time-minute",
-      "time-second",
-      "time-am-pm",
-      "cpu-average",
-      "cpu-core-1",
-      "cpu-core-2",
-      "cpu-core-3",
-      "cpu-core-4",
-      "cpu-core-5",
-      "cpu-core-6",
-      "cpu-core-7",
-      "cpu-core-8",
-      "disk-c-label",
-      "disk-c-total-space",
-      "disk-c-free-space",
-      "disk-c-used-space",
-    ];
+    const measures = TEXT_MEASURES.map((m) => m.id);
     const layers = measures.map((m, i) =>
       textLayer(`Text${i}`, m, { top: 210 + i * 5 }),
     );
@@ -261,21 +231,7 @@ describe("buildSkinIni", () => {
   });
 
   it("exports every rotator measure", async () => {
-    const measures = [
-      "rotator-time-second",
-      "rotator-time-minute",
-      "rotator-time-hour",
-      "rotator-cpu-average",
-      "rotator-cpu-core-1",
-      "rotator-cpu-core-2",
-      "rotator-cpu-core-3",
-      "rotator-cpu-core-4",
-      "rotator-cpu-core-5",
-      "rotator-cpu-core-6",
-      "rotator-cpu-core-7",
-      "rotator-cpu-core-8",
-      "rotator-disk-c-usage",
-    ];
+    const measures = ROTATOR_MEASURES.map((m) => m.id);
     const layers = measures.map((m, i) => rotatorLayer(`Rotator${i}`, m));
     const { ini, imagesToCopy } = buildSkinIni(
       layers,
@@ -321,5 +277,23 @@ describe("buildSkinIni", () => {
       false,
     );
     await expect(ini).toMatchFileSnapshot(snap("shapes"));
+  });
+
+  it("has unique measure IDs", () => {
+    const ids = [...TEXT_MEASURES, ...ROTATOR_MEASURES, ...BAR_MEASURES].map(
+      (m) => m.id,
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("skips layers with an unknown measure", () => {
+    const { ini } = buildSkinIni(
+      [textLayer("Unknown", "does-not-exist")],
+      background,
+      [],
+      metadata,
+      false,
+    );
+    expect(ini).not.toContain("[Unknown]");
   });
 });
