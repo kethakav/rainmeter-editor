@@ -14,6 +14,7 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [text] Text is drawn inside its selection box again: it sat 5-8px too high at the default size, in every font, since the own canvas (193bc20). Exported positions were not affected
 - [canvas] Fabric.js is gone: our own canvas (`src/canvas/Stage.ts`) and layer data shaped like Rainmeter's meters (`src/meters`). Checked: canvas and exported skin match for every layer type
 - [canvas] Images and bars have resize handles, images and text can be turned by hand, rotators have a draggable pivot; dragging snaps to the skin and other layers (Alt: off); two fingers zoom and pan on touch screens
 - [canvas] X/Y in every panel is the top-left corner relative to the skin, like in the exported file (it was relative to the canvas, and the center for images and shapes). The skin can no longer be dragged; pan the view instead

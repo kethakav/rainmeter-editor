@@ -38,7 +38,7 @@ export const newText = (
 
 type TextContext = Pick<
   CanvasRenderingContext2D,
-  "font" | "textRendering" | "measureText"
+  "font" | "textBaseline" | "textRendering" | "measureText"
 >;
 
 /** Missing fonts fall back to Arial, Rainmeter's default. */
@@ -48,6 +48,8 @@ export const cssFont = (m: Pick<TextMeter, "font" | "fontSize">) =>
 /** Line positions by the font's own measurements, as Rainmeter lays text out. */
 export function layoutText(ctx: TextContext, m: TextMeter) {
   ctx.font = cssFont(m);
+  // The ascent is measured from the baseline set here, whatever was drawn before.
+  ctx.textBaseline = "alphabetic";
   ctx.textRendering = "geometricPrecision"; // Don't round letter widths.
   const lines = m.text.split("\n");
   const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } =
@@ -72,7 +74,6 @@ export function drawText(ctx: CanvasRenderingContext2D, m: TextMeter) {
   ctx.translate(m.x, m.y);
   ctx.rotate((m.angle * Math.PI) / 180);
   ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
   ctx.fillStyle = cssColor(m.color, m.opacity);
   lines.forEach((line, i) => ctx.fillText(line, 0, ascent + i * lineHeight));
 }
