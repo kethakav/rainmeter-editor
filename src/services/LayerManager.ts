@@ -45,6 +45,16 @@ export interface AddLayerOptions {
   select?: boolean;
 }
 
+/**
+ * Make left/top the object's top-left corner without moving it. Text saved
+ * before this was the rule has Fabric 7's default center origin.
+ */
+function anchorTopLeft(object: FabricObject) {
+  if (object.originX === "left" && object.originY === "top") return;
+  const { x, y } = object.getPointByOrigin("left", "top");
+  object.set({ originX: "left", originY: "top", left: x, top: y });
+}
+
 class LayerManager {
   private static instance: LayerManager | null = null;
   public canvas: Canvas | null = null;
@@ -250,6 +260,9 @@ class LayerManager {
         textAlign: "justify-left",
         fontSize: 24,
         hasControls: false,
+        // Rainmeter's X/Y is the text's top-left (see anchorTopLeft).
+        originX: "left",
+        originY: "top",
       });
 
       this.addLayer(LayerType.TEXT, textObject);
@@ -1050,6 +1063,7 @@ class LayerManager {
     if (background) this.applySkinBackground(background);
 
     for (const layer of layers) {
+      if (layer.type === LayerType.TEXT) anchorTopLeft(layer.fabricObject);
       this.addLayer(
         layer.type,
         layer.fabricObject,

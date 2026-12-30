@@ -26,6 +26,10 @@ Why:
 
 Before any of that, fix the text export bug below. It is a small fix.
 
+**Update, 30 December 2026:** the owner chose this path, and text position, black
+text and the font size factor are fixed on this branch. The rest of the report
+describes the state before that fix.
+
 ## What limits us today
 
 The real editor was run, layers were added with its own methods and exported,

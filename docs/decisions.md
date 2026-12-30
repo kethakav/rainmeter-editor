@@ -27,6 +27,16 @@ from Fabric don't count as a new edit and wipe the redo steps. Restores rebuild
 every object, which is fine for skin-sized projects; if projects get large,
 diff the snapshots instead.
 
+## Text layers are anchored top-left, and older ones are converted on load
+
+`LayerManager.addTextLayer` and `anchorTopLeft` (used by `loadProject`). The
+exporter writes `left`/`top` as Rainmeter's X/Y, which for left-aligned text is
+the top-left corner and the point `Angle` turns around. Fabric 7's default
+center origin exported text half its size too far right and down. Projects saved
+before the fix hold a center origin; loading re-anchors them so they stay where
+the editor showed them, and their exported X/Y become right. Removing the
+conversion makes those projects export wrong again.
+
 ## Bar layers set a top-left origin explicitly
 
 `LayerManager.addBarLayer`. Fabric 7 changed the default `originX`/`originY`
