@@ -14,6 +14,7 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [docs] `docs/canvas-research.md`: what should draw skins instead of Fabric, with prototypes in `prototypes/canvas-research/` (no app change)
 - [ui] Window title is "Rainmeter Editor"; removed the "Coming Soon" RAM/Network measure entries and Account footer; background color note shortened to one line; unused `Topbar.tsx` deleted
 - [ui] Number fields have limits (sizes and font size at least 1, opacity 0-100, radius and stroke at least 0); out-of-range input is clamped on blur
 - [export] Export dialog: Name is required, Enter submits, fields are remembered, cancelling the folder picker no longer shows "Export Failed", an existing skin folder asks before being overwritten, and errors show the real message
