@@ -1,68 +1,78 @@
 // ProjectIO.ts
-// File side of project save/load: dialogs and the fs plugin. The JSON format
-// lives in ProjectSerializer.ts; rebuilding the canvas in LayerManager.
-import { ask, open, save } from "@tauri-apps/plugin-dialog";
-import { readTextFile, writeFile } from "@tauri-apps/plugin-fs";
+// Project save/open/new as the user sees them. The JSON format lives in
+// ProjectSerializer.ts, files and dialogs in the platform, rebuilding the
+// canvas in LayerManager.
+import { platform } from "@/platform";
 import { layerManager } from "./LayerManager";
-import { parseProject, PROJECT_EXTENSION } from "./ProjectSerializer";
-
-const filters = [
-  { name: "Rainmeter Editor Project", extensions: [PROJECT_EXTENSION] },
-];
+import { localFontManager } from "./LocalFontManager";
+import { parseProject, projectFontFamilies } from "./ProjectSerializer";
 
 /** Path of the project last saved or opened, offered again by the dialogs. */
 let currentProjectPath: string | null = null;
 
-export const fileNameOf = (path: string) => path.split(/[\\/]/).pop() ?? path;
+export const getProjectPath = () => currentProjectPath;
+export const setProjectPath = (path: string | null) => {
+  currentProjectPath = path;
+};
 
 /** Ask for a file and save the project there. Returns the path, or null if cancelled. */
 export async function saveProject(): Promise<string | null> {
-  let path = await save({
-    title: "Save Project",
-    defaultPath: currentProjectPath ?? `Untitled.${PROJECT_EXTENSION}`,
-    filters,
-  });
-  if (!path) return null;
-  if (!path.toLowerCase().endsWith(`.${PROJECT_EXTENSION}`)) {
-    path = `${path}.${PROJECT_EXTENSION}`;
-  }
-
   const project = layerManager.getProjectSnapshot();
-  const json = JSON.stringify(project, null, 2);
-  await writeFile(path, new TextEncoder().encode(json));
+  const path = await platform.saveProjectFile(project, currentProjectPath);
+  if (!path) return null;
   layerManager.markSaved(project);
   currentProjectPath = path;
   return path;
 }
 
+const confirmDiscard = async (action: string, okLabel: string) =>
+  !layerManager.hasUnsavedChanges() ||
+  platform.confirm({
+    title: "Unsaved changes",
+    message: `The current project has unsaved changes. Discard them and ${action}?`,
+    okLabel,
+  });
+
+export interface OpenResult {
+  path: string;
+  /** Fonts the project uses that aren't available here. */
+  missingFonts: string[];
+}
+
 /**
  * Ask for a project file and load it, replacing the current one. Warns first
- * if there are unsaved changes. Returns the path, or null if cancelled.
+ * if there are unsaved changes. Returns null if cancelled.
  */
-export async function openProject(): Promise<string | null> {
-  if (layerManager.hasUnsavedChanges()) {
-    const discard = await ask(
-      "The current project has unsaved changes. Discard them and open another project?",
-      {
-        title: "Unsaved changes",
-        kind: "warning",
-        okLabel: "Discard and open",
-        cancelLabel: "Cancel",
-      },
-    );
-    if (!discard) return null;
+export async function openProject(): Promise<OpenResult | null> {
+  if (!(await confirmDiscard("open another project", "Discard and open"))) {
+    return null;
   }
 
-  const path = await open({
-    title: "Open Project",
-    multiple: false,
-    directory: false,
-    filters,
-  });
-  if (!path) return null;
+  const file = await platform.openProjectFile();
+  if (!file) return null;
 
-  const project = parseProject(await readTextFile(path));
-  await layerManager.loadProject(project);
-  currentProjectPath = path;
-  return path;
+  const prepared = await platform.prepareProject(parseProject(file.text));
+  if (!prepared) return null;
+  await layerManager.loadProject(prepared.project, {
+    unsaved: prepared.changed,
+  });
+  currentProjectPath = file.path;
+
+  const fonts = localFontManager.getCachedFonts();
+  const missingFonts = projectFontFamilies(prepared.project).filter(
+    // Arial comes with Windows, so it needs no font file.
+    (family) => family !== "Arial" && !fonts.some((f) => f.name === family),
+  );
+  return { path: file.path, missingFonts };
+}
+
+/** Start over with an empty skin. Returns false if cancelled. */
+export async function newProject(): Promise<boolean> {
+  if (!layerManager.blankProject) return false;
+  if (!(await confirmDiscard("start a new project", "Discard and start"))) {
+    return false;
+  }
+  await layerManager.loadProject(layerManager.blankProject);
+  currentProjectPath = null;
+  return true;
 }

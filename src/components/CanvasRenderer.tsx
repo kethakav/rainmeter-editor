@@ -3,6 +3,8 @@ import { Canvas, FabricObject, Group, Point } from "fabric";
 import { canvasManager } from "../services/CanvasManager";
 import { layerManager } from "@/services/LayerManager";
 import { useLayerContext } from "@/context/LayerContext";
+import { platform } from "@/platform";
+import { addDroppedImages } from "@/services/imageActions";
 import { useTheme } from "./theme-provider";
 import ZoomControl from "./ZoomControl";
 import Toolbar from "./Toolbar";
@@ -15,6 +17,16 @@ const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 5;
 /** Height kept clear for the tool/zoom bar at the bottom of the canvas. */
 const BOTTOM_BAR_SPACE = 90;
+
+/**
+ * Width available to the canvas. Matches Layout: both sidebars from 1024px,
+ * only the left one from 768px, none on phones (the panels open on top).
+ */
+const availableWidth = () => {
+  const { innerWidth } = window;
+  if (innerWidth >= 1024) return innerWidth - 500;
+  return innerWidth >= 768 ? innerWidth - 256 : innerWidth;
+};
 
 const CanvasRenderer: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -190,7 +202,7 @@ const CanvasRenderer: React.FC = () => {
       const canvas = new Canvas(canvasRef.current, {
         preserveObjectStacking: true,
         height: window.innerHeight - 7,
-        width: window.innerWidth - 500,
+        width: availableWidth(),
         backgroundColor: cssVariableToHex("--card"),
       });
       canvasInstanceRef.current = canvas;
@@ -380,10 +392,22 @@ const CanvasRenderer: React.FC = () => {
         }
       };
 
+      // Where the dragged object was on the last move. The rotator helpers
+      // follow the object itself, not the pointer: touch events have no
+      // movementX/Y, and those ignore the canvas zoom.
+      let lastDrag: { transform: unknown; left: number; top: number } | null =
+        null;
+
       const handleObjectMoving = (event: any) => {
-        const x = event.e.movementX;
-        const y = event.e.movementY;
         const movingObject = event.target;
+        if (lastDrag?.transform !== event.transform) {
+          const { left, top } = event.transform?.original ?? movingObject;
+          lastDrag = { transform: event.transform, left, top };
+        }
+        const x = movingObject.left - lastDrag!.left;
+        const y = movingObject.top - lastDrag!.top;
+        lastDrag!.left = movingObject.left;
+        lastDrag!.top = movingObject.top;
         if (movingObject._objects) {
           movingObject._objects.forEach((obj: FabricObject) => {
             const layer = layerManager.getLayerByFabricObject(obj);
@@ -415,8 +439,10 @@ const CanvasRenderer: React.FC = () => {
         const currentWidth = canvas.getWidth();
         const currentHeight = canvas.getHeight();
 
-        if (currentWidth < window.innerWidth - 500) {
-          canvas.setDimensions({ width: window.innerWidth - 500 });
+        const width = availableWidth();
+        // Below 1024px also shrink, e.g. when a phone is turned.
+        if (currentWidth < width || window.innerWidth < 1024) {
+          canvas.setDimensions({ width });
         }
         if (currentHeight < window.innerHeight - 7) {
           canvas.setDimensions({ height: window.innerHeight - 7 });
@@ -465,12 +491,23 @@ const CanvasRenderer: React.FC = () => {
         }
       };
 
+      // Dropped image files become layers (browser version only: in the app
+      // window, Tauri handles file drops itself).
+      const handleDrop = (e: DragEvent) => {
+        const files = [...(e.dataTransfer?.files ?? [])];
+        if (!platform.importImageFile || files.length === 0) return;
+        e.preventDefault();
+        const { x, y } = canvas.getScenePoint(e);
+        void addDroppedImages(files, x, y);
+      };
+
       // Attach native DOM listeners for middle-click panning on the wrapper
       const wrapper = wrapperRef.current;
       if (wrapper) {
         wrapper.addEventListener("mousedown", handleNativeMouseDown);
         wrapper.addEventListener("mousemove", handleNativeMouseMove);
         wrapper.addEventListener("mouseup", handleNativeMouseUp);
+        wrapper.addEventListener("drop", handleDrop);
       }
 
       window.addEventListener("resize", handleResize);
@@ -503,6 +540,7 @@ const CanvasRenderer: React.FC = () => {
           wrapper.removeEventListener("mousedown", handleNativeMouseDown);
           wrapper.removeEventListener("mousemove", handleNativeMouseMove);
           wrapper.removeEventListener("mouseup", handleNativeMouseUp);
+          wrapper.removeEventListener("drop", handleDrop);
         }
         canvasInstanceRef.current = null;
       };
@@ -523,17 +561,11 @@ const CanvasRenderer: React.FC = () => {
       ref={wrapperRef}
       className="relative flex items-center justify-center bg-card h-full overflow-hidden"
     >
-      <div
-        className="max-h-full max-w-full"
-        style={{
-          maxHeight: "calc(100vh - 7px)",
-          maxWidth: "calc(100vw - 500px)",
-        }}
-      >
+      <div className="max-h-[calc(100vh-7px)] max-w-full lg:max-w-[calc(100vw-500px)]">
         <canvas ref={canvasRef} className="w-full h-full" />
       </div>
       {!hasLayers && (
-        <p className="pointer-events-none absolute top-6 inset-x-4 text-center text-sm text-muted-foreground">
+        <p className="pointer-events-none absolute top-20 lg:top-6 inset-x-4 text-center text-sm text-muted-foreground">
           Pick a tool in the bar below, then click on the skin to add a layer.
         </p>
       )}

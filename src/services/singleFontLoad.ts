@@ -1,36 +1,35 @@
 import { layerManager } from "@/services/LayerManager";
 import { IText } from "fabric";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { platform } from "@/platform";
 import { localFontManager } from "./LocalFontManager";
+
+// Fonts for new text layers, first available wins. The browser version may be
+// published without Abtera (see WEB_FONTS in vite.config.ts).
+const DEFAULT_TEXT_FONTS = ["Abtera Bold", "JetBrains Mono Bold"];
+
+export const defaultTextFont = async () => {
+  const fonts = await localFontManager.scanLocalFonts();
+  return (
+    DEFAULT_TEXT_FONTS.find((name) => fonts.some((f) => f.name === name)) ??
+    DEFAULT_TEXT_FONTS[0]
+  );
+};
 
 export const SingleFontLoad = async (fontName: string) => {
   const customFonts = await localFontManager.scanLocalFonts();
-  const loadedFontNames: string[] = [];
-
-  // Populate loadedFontNames with currently loaded fonts
-  document.fonts.forEach((fontFace) => {
-    loadedFontNames.push(fontFace.family);
-  });
-
   const fontToLoad = customFonts.find((font) => font.name === fontName);
 
   if (!fontToLoad) {
     console.warn(`Font ${fontName} not found in custom fonts.`);
-    return loadedFontNames; // Return the current loaded font names if the font is not found
+    return;
   }
-
-  // Check if the font is already loaded
-  if (loadedFontNames.includes(fontToLoad.name)) {
-    // return loadedFontNames; // Skip loading this font
-  }
-
-  const fontUrl = convertFileSrc(fontToLoad.path);
-  const fontFace = new FontFace(fontToLoad.name, `url("${fontUrl}")`);
 
   try {
-    const loadedFace = await fontFace.load();
-    document.fonts.add(loadedFace);
-    loadedFontNames.push(fontToLoad.name); // Add the loaded font name to the array
+    const fontFace = new FontFace(
+      fontToLoad.name,
+      await platform.fontSource(fontToLoad),
+    );
+    document.fonts.add(await fontFace.load());
 
     const canvas = layerManager.getCanvas();
     if (canvas) {
@@ -44,6 +43,4 @@ export const SingleFontLoad = async (fontName: string) => {
   } catch (error) {
     console.error(`Error loading font ${fontToLoad.name}:`, error);
   }
-
-  return loadedFontNames; // Return the array of loaded font names
 };

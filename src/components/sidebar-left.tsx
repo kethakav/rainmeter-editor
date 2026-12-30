@@ -2,7 +2,7 @@
 
 // import * as React from "react"
 import { useEffect, useState } from "react";
-import { Import, Save } from "lucide-react";
+import { FilePlus, Import, Save } from "lucide-react";
 
 // import { NavFavorites } from "@/components/nav-favorites"
 // import { NavMain } from "@/components/nav-main"
@@ -44,7 +44,9 @@ import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { Type, Image, Gauge, Minus, Trash, Square } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { version } from "../../package.json";
+import { platform } from "@/platform";
 import {
+  newProjectAction,
   openProjectAction,
   saveProjectAction,
 } from "@/services/projectActions";
@@ -236,6 +238,20 @@ const SidebarLeft: React.FC = () => {
               <span className="text-xs font-semibold">Import Project</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          {/* The Windows app starts empty; with autosave this is the only way. */}
+          {platform.autosave && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={newProjectAction}
+                tooltip="Start again with an empty skin"
+              >
+                <span>
+                  <FilePlus style={{ width: "18px" }} />
+                </span>
+                <span className="text-xs font-semibold">New Project</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
         </SidebarMenu>
       </SidebarHeader>
       <SidebarSeparator />

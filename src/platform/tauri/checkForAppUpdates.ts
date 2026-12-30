@@ -1,7 +1,7 @@
 import { check } from "@tauri-apps/plugin-updater";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { toast } from "../hooks/use-toast";
+import { toast } from "@/hooks/use-toast";
 
 export async function checkForAppUpdates(onUserClick: boolean) {
   try {

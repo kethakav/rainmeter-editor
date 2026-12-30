@@ -9,7 +9,7 @@ import { Axis3D } from "lucide-react";
 import { layerManager } from "@/services/LayerManager";
 import { useLayerContext } from "@/context/LayerContext";
 import { FabricImage } from "fabric";
-import { open } from "@tauri-apps/plugin-dialog";
+import { changeSelectedImage } from "@/services/imageActions";
 import { Button } from "../ui/button";
 
 const ImageLayerProperties: React.FC = () => {
@@ -103,20 +103,6 @@ const ImageLayerProperties: React.FC = () => {
     }
   };
 
-  const handleImageSourceUpdate = async () => {
-    const selectedFile = await open({
-      title: "Select an Image",
-      filters: [
-        {
-          name: "Images",
-          extensions: ["png"],
-        },
-      ],
-    });
-    if (!selectedFile) return;
-    layerManager.updateImageForSelectedLayer(selectedFile);
-  };
-
   return (
     <div>
       <SidebarGroup>
@@ -129,7 +115,7 @@ const ImageLayerProperties: React.FC = () => {
           {/* Source */}
           <Button
             variant="outline"
-            onClick={handleImageSourceUpdate}
+            onClick={() => void changeSelectedImage()}
             className="shadow-none"
           >
             Change Image

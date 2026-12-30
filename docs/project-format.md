@@ -5,8 +5,8 @@ The format is a promise to users: a file saved by any released version must
 open in every later version. Read [Changing the format](#changing-the-format)
 before touching it.
 
-Code: `src/services/ProjectSerializer.ts` (format, pure), `ProjectIO.ts`
-(dialogs, files), `LayerManager.loadProject` (rebuilds the canvas). Example
+Code: `src/services/ProjectSerializer.ts` (format, pure), `ProjectIO.ts` (save,
+open), `src/platform` (dialogs, files, images), `LayerManager.loadProject` (rebuilds the canvas). Example
 file: `src/services/__fixtures__/project-v1.rmproj`, checked by
 `ProjectSerializer.test.ts`.
 
@@ -19,7 +19,8 @@ UTF-8 JSON, pretty-printed:
   "version": 1,
   "app": "rainmeter-editor",
   "background": { ... } | null,
-  "layers": [ ... ]
+  "layers": [ ... ],
+  "images": { ... }
 }
 ```
 
@@ -29,6 +30,7 @@ UTF-8 JSON, pretty-printed:
 | `app`        | Always `"rainmeter-editor"`. Informational.                          |
 | `background` | The skin background, or `null` if there was none.                    |
 | `layers`     | Layers **bottom to top**: the same order as `LayerManager.layers`.   |
+| `images`     | Optional. Image data by `imageSrc`: see below.                       |
 
 ### `background`
 
@@ -53,7 +55,7 @@ saved; restoring only one would grow the skin by a pixel on every save/load.
 | `locked`     | Layer lock.                                                                                              |
 | `measure`    | Measure ID from `measures.ts` (e.g. `time-hour-minute-24`), or `""`.                                     |
 | `fontName`   | Font chosen in the text panel, or the string `"null"` (LayerManager's default).                          |
-| `imageSrc`   | **Absolute path** of the image (image and rotator layers), or `""`.                                      |
+| `imageSrc`   | Image and rotator layers: **absolute path** of the image, or a key of `images`. Otherwise `""`.          |
 | `properties` | `[{ "property": "...", "value": "..." }]`: rotator offsets/angles, `shapeType`, etc. Values are strings. |
 | `object`     | Fabric `toObject()` data of the layer's object (see below).                                              |
 | `uiElements` | Fabric data of the rotator helper group (pivot, range arc, line), or `null` for other layers.            |
@@ -72,15 +74,25 @@ adds the properties LayerManager sets when building layers
 Two fields are changed on purpose:
 
 - **Images have no `src`.** Fabric would store the webview asset URL; the path
-  is in `imageSrc` instead and turned back into a URL with `convertFileSrc` on
+  is in `imageSrc` instead and turned back into a URL by the platform on
   load.
 - **`uiElements` has no `visible`.** The rotator helpers are shown only while
   the layer is selected; they always load hidden.
 
+### `images`
+
+Written by the browser version, which has no file paths. Maps each `imageSrc` in
+use (e.g. `"image:mya1-x7"`) to a PNG data URL
+(`"data:image/png;base64,..."`). The Windows app writes these images to
+`images/` in its data folder when it opens the project, and points the layers at
+those files. The field exists only in files, never in undo or autosave snapshots.
+
 ## Limits
 
-- **Image paths are absolute.** Moving the project to another PC, or moving or
-  renaming the images, breaks them. Images are not copied next to the project.
+- **Image paths are absolute** in projects saved by the Windows app. Moving the project to another PC, or moving or
+  renaming the images, breaks them. Images are not copied next to the project. The browser
+  version can't read paths and asks for the images again; ones that aren't found
+  show a stand-in and keep their path.
 - **Fonts are stored by name only** (`fontFamily`). The font must be installed
   in the app's font folder on the machine that opens the project.
 - Nothing about the export dialog (skin name, author, scroll-resize) is saved.

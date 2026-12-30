@@ -24,12 +24,15 @@ const listeners = new Set<() => void>();
 export interface UndoState {
   canUndo: boolean;
   canRedo: boolean;
+  /** An undo/redo is being applied. */
+  restoring: boolean;
 }
 
 export function getUndoState(): UndoState {
   return {
     canUndo: !restoring && history.canUndo,
     canRedo: !restoring && history.canRedo,
+    restoring,
   };
 }
 
@@ -39,6 +42,9 @@ export function subscribeToUndoState(listener: () => void) {
     listeners.delete(listener);
   };
 }
+
+/** JSON of the editor state last recorded, if any. */
+export const getRecordedState = () => history.current;
 
 const notify = () => listeners.forEach((listener) => listener());
 
@@ -125,7 +131,7 @@ export async function redo() {
 
 let installed = false;
 
-/** Start recording. Call once, outside React (like installCloseGuard). */
+/** Start recording. Call once, outside React (like the close guard). */
 export function installUndoHistory() {
   if (installed) return;
   installed = true;

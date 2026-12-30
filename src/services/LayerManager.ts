@@ -1,7 +1,6 @@
 //LayerManager.ts
 // import { useToolContext } from '@/context/ToolContext';
 import { arrayMove } from "@dnd-kit/sortable";
-import { join, resourceDir } from "@tauri-apps/api/path";
 import {
   ActiveSelection,
   Canvas,
@@ -17,8 +16,8 @@ import {
   Text,
   util,
 } from "fabric";
-import { convertFileSrc } from "@tauri-apps/api/core";
-import { SingleFontLoad } from "./singleFontLoad";
+import { platform } from "@/platform";
+import { defaultTextFont, SingleFontLoad } from "./singleFontLoad";
 import {
   LayerConfig,
   LayerProperties,
@@ -130,6 +129,7 @@ class LayerManager {
       this.canvas.add(backgroundGroup);
       this.canvas.renderAll();
       this.markSaved(); // An empty new project has nothing to lose.
+      this.blankProject = this.getProjectSnapshot();
       this.notifyProjectReset();
     }
   }
@@ -239,14 +239,15 @@ class LayerManager {
 
   // Add text layer
   async addTextLayer(text: string = "Hello There!", x: number, y: number) {
-    await SingleFontLoad("Abtera Bold");
+    const fontFamily = await defaultTextFont();
+    await SingleFontLoad(fontFamily);
 
     if (this.canvas) {
       const textObject = new IText(text, {
         left: x,
         top: y,
         fill: "black",
-        fontFamily: "Abtera Bold",
+        fontFamily,
         textAlign: "justify-left",
         fontSize: 24,
         hasControls: false,
@@ -274,8 +275,7 @@ class LayerManager {
 
   public async updateImageForSelectedLayer(imageSource: string) {
     // const { setSelectedLayerId, setSelectedLayer } = useLayerContext();
-    const sourcePath = await join(imageSource as string);
-    const assetUrl = convertFileSrc(sourcePath);
+    const assetUrl = platform.imageUrl(imageSource);
 
     if (this.canvas) {
       const activeObject = this.canvas.getActiveObject();
@@ -313,6 +313,10 @@ class LayerManager {
         });
         activeLayer?.fabricObject.setCoords();
         this.canvas.renderAll(); // Re-render the canvas to reflect changes
+        // Refresh the panel (new size) and record an undo step: picking a file
+        // ends with no pointer or key event on the page.
+        this.canvas.fire("object:modified", { target: activeObject } as never);
+        this.notifyLayerChange();
       }
     }
   }
@@ -437,51 +441,30 @@ class LayerManager {
     }
   }
 
-  async addImageLayer(x: number, y: number) {
+  /** Add an image layer; without `source`, the placeholder image. */
+  async addImageLayer(x: number, y: number, source?: string) {
     if (this.canvas) {
-      // Open a file dialog to select an image
-      // const selectedFile = await open({
-      //     title: 'Select an Image',
-      //     filters: [
-      //         {
-      //             name: 'Images',
-      //             extensions: ['png'],
-      //         },
-      //     ],
-      // });
-
-      const resPath = await resourceDir();
-      const sourcePath = await join(
-        resPath,
-        "_up_/public/images/image-placeholder.png",
-      );
-
-      // Check if a file was selected
-      if (sourcePath) {
-        // Convert to the appropriate format (string if selectedFile is a File)
-        // const sourcePath = await join(selectedFile as string);
-        const assetUrl = convertFileSrc(sourcePath);
-
-        // Use fromURL correctly with await
-        try {
-          const img: FabricImage = await FabricImage.fromURL(assetUrl, {
-            crossOrigin: "anonymous",
-          });
-          img.set({
-            left: x,
-            top: y,
-            outerHeight: img.height,
-            outerWidth: img.width,
-            scaleX: 1,
-            scaleY: 1,
-            originX: "center",
-            originY: "center",
-            hasControls: false,
-          });
-          this.addLayer(LayerType.IMAGE, img, sourcePath);
-        } catch (error) {
-          console.error("Error loading image:", error);
-        }
+      try {
+        const imageSrc =
+          source ?? (await platform.bundledImage("image-placeholder.png"));
+        const img: FabricImage = await FabricImage.fromURL(
+          platform.imageUrl(imageSrc),
+          { crossOrigin: "anonymous" },
+        );
+        img.set({
+          left: x,
+          top: y,
+          outerHeight: img.height,
+          outerWidth: img.width,
+          scaleX: 1,
+          scaleY: 1,
+          originX: "center",
+          originY: "center",
+          hasControls: false,
+        });
+        this.addLayer(LayerType.IMAGE, img, imageSrc);
+      } catch (error) {
+        console.error("Error loading image:", error);
       }
     } else {
       return null;
@@ -490,17 +473,14 @@ class LayerManager {
 
   async addRotatorLayer(x: number, y: number) {
     if (this.canvas) {
-      const resPath = await resourceDir();
-      const source = await join(resPath, "_up_/public/images/Needle.png");
-      const backgroundSourcePath = await join(
-        resPath,
-        "_up_/public/images/RotatorBackground2.png",
-      );
-      const assetUrl = convertFileSrc(source);
-      const backgroundAssetUrl = convertFileSrc(backgroundSourcePath);
-
       // Use fromURL correctly with await
       try {
+        const source = await platform.bundledImage("Needle.png");
+        const backgroundSourcePath = await platform.bundledImage(
+          "RotatorBackground2.png",
+        );
+        const assetUrl = platform.imageUrl(source);
+        const backgroundAssetUrl = platform.imageUrl(backgroundSourcePath);
         const backgroundImg: FabricImage = await FabricImage.fromURL(
           backgroundAssetUrl,
           { crossOrigin: "anonymous" },
@@ -956,6 +936,9 @@ class LayerManager {
   /** JSON of the last saved/loaded state; null until the first baseline. */
   private savedSnapshot: string | null = null;
 
+  /** The empty project the editor starts with, for "New Project". */
+  public blankProject: ProjectFile | null = null;
+
   /** Called when the editor starts a new project or opens one (not on undo). */
   private projectResetListeners: (() => void)[] = [];
 
@@ -1003,7 +986,12 @@ class LayerManager {
    */
   public hasUnsavedChanges(): boolean {
     if (this.savedSnapshot === null) return this.layers.length > 0;
-    return JSON.stringify(this.getProjectSnapshot()) !== this.savedSnapshot;
+    return !this.isSavedState(JSON.stringify(this.getProjectSnapshot()));
+  }
+
+  /** True if `json` (of a project snapshot) is the last saved/loaded state. */
+  public isSavedState(json: string): boolean {
+    return json === this.savedSnapshot;
   }
 
   /** Remove every layer (the skin background stays). */
@@ -1026,9 +1014,14 @@ class LayerManager {
    */
   public async loadProject(
     project: ProjectFile,
-    // Undo/redo restore a state of the same project: keep the saved baseline
-    // (so unsaved-changes checks stay right) and the undo history.
-    { isUndoStep = false }: { isUndoStep?: boolean } = {},
+    {
+      // Undo/redo restore a state of the same project: keep the saved baseline
+      // (so unsaved-changes checks stay right) and the undo history.
+      isUndoStep = false,
+      // The project isn't in a file as it is now (e.g. restored autosave):
+      // it counts as unsaved until the next save.
+      unsaved = false,
+    }: { isUndoStep?: boolean; unsaved?: boolean } = {},
   ) {
     const canvas = this.canvas;
     if (!canvas) throw new Error("The canvas is not ready yet.");
@@ -1039,7 +1032,11 @@ class LayerManager {
     }
 
     const { background, layers } = await restoreProject<FabricObject>(project, {
-      toAssetUrl: (path) => convertFileSrc(path),
+      toAssetUrl: (source, data) =>
+        platform.imageUrl(source, {
+          width: Number(data.width),
+          height: Number(data.height),
+        }),
       reviveObject: async (data) => {
         const [object] = await util.enlivenObjects<FabricObject>([data]);
         return object;
@@ -1074,7 +1071,8 @@ class LayerManager {
     canvas.requestRenderAll();
     this.notifyListeners();
     if (!isUndoStep) {
-      this.markSaved();
+      if (unsaved) this.savedSnapshot = "";
+      else this.markSaved();
       this.notifyProjectReset();
     }
   }

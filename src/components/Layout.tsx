@@ -5,9 +5,10 @@ import { Toaster } from "./ui/toaster";
 import { SidebarInset, SidebarProvider } from "./ui/sidebar";
 import SidebarLeft from "./sidebar-left";
 import { SidebarRight } from "./sidebar-right";
-// Test comment
+import { platform } from "@/platform";
 
 const Layout: React.FC = () => {
+  const { Dialogs } = platform;
   return (
     <SidebarProvider>
       <SidebarLeft />
@@ -15,6 +16,7 @@ const Layout: React.FC = () => {
         <CanvasRenderer />
       </SidebarInset>
       <SidebarRight />
+      {Dialogs && <Dialogs />}
       <Toaster />
     </SidebarProvider>
     // <div className="flex flex-col h-screen">

@@ -6,14 +6,16 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarSeparator,
+  SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { checkForAppUpdates } from "@/services/CheckForAppUpdates";
+import { ExportFormat, platform } from "@/platform";
 import { useToast } from "@/hooks/use-toast";
-import { exportSkinToFolder } from "@/services/ExportToINI";
+import { exportSkin } from "@/services/ExportToINI";
 import type { SkinMetadata } from "@/services/SkinIniBuilder";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { Button } from "./ui/button";
-import { Bug } from "lucide-react";
+import { Bug, SlidersHorizontal, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { FaDiscord, FaReddit } from "react-icons/fa";
 import { useLayerContext } from "@/context/LayerContext";
 import ExportModal from "./ExportModal";
@@ -33,23 +35,23 @@ export function SidebarRight({
   const selectedLayerId = selectedLayer?.id;
 
   useEffect(() => {
-    checkForAppUpdates(false);
+    void platform.checkForUpdates();
   }, []);
 
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  // Below 1024px (phones, narrow windows) this panel opens over the canvas.
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
   const { toast } = useToast();
 
   const handleExport = async (
     metadata: SkinMetadata,
     allowScrollResize: boolean,
+    format: ExportFormat,
   ) => {
     try {
-      const result = await exportSkinToFolder(metadata, allowScrollResize);
+      const result = await exportSkin(metadata, allowScrollResize, format);
       if (result.status === "cancelled") return false;
-      toast({
-        title: "Skin exported",
-        description: `Saved to ${result.path}. In Rainmeter, choose Refresh all, then load it from Manage.`,
-      });
+      toast({ title: "Skin exported", description: result.description });
       return true;
     } catch (error) {
       console.error("Export failed:", error);
@@ -61,16 +63,30 @@ export function SidebarRight({
       return false;
     }
   };
-  return (
+  const panel = (
     <Sidebar
       collapsible="none"
-      className="sticky hidden lg:flex top-0 h-svh border-l"
+      className={cn(
+        "lg:sticky lg:inset-x-auto lg:bottom-auto lg:top-0 lg:z-auto lg:flex lg:h-svh lg:w-[--sidebar-width] lg:border-l lg:border-t-0",
+        isPanelOpen
+          ? "fixed inset-x-0 bottom-0 z-50 h-[50svh] w-full border-t"
+          : "hidden",
+      )}
       {...props}
     >
       <SidebarHeader className="h-fit flex flex-row justify-between border-b border-sidebar-border">
         {/* <NavUser user={data.user} /> */}
         <ModeToggle />
-        <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="lg:hidden"
+          onClick={() => setIsPanelOpen(false)}
+        >
+          <X />
+          <span className="sr-only">Close properties</span>
+        </Button>
+        <div className="hidden items-center gap-2 lg:flex">
           <UndoRedoButtons />
           <Tooltip>
             <TooltipTrigger asChild>
@@ -157,11 +173,31 @@ export function SidebarRight({
           </TooltipContent>
         </Tooltip>
       </SidebarFooter>
+    </Sidebar>
+  );
+
+  return (
+    <>
+      {/* Small screens: the sidebars are closed, so their actions go here. */}
+      <div className="fixed inset-x-2 top-2 z-40 flex items-center justify-end gap-2 lg:hidden">
+        <SidebarTrigger className="mr-auto h-9 w-9 border bg-background md:hidden" />
+        <UndoRedoButtons />
+        <Button
+          variant={isPanelOpen ? "default" : "outline"}
+          size="icon"
+          onClick={() => setIsPanelOpen((open) => !open)}
+        >
+          <SlidersHorizontal />
+          <span className="sr-only">Properties</span>
+        </Button>
+        <Button onClick={() => setIsExportModalOpen(true)}>Export</Button>
+      </div>
+      {panel}
       <ExportModal
         onExport={handleExport}
         open={isExportModalOpen}
         onOpenChange={setIsExportModalOpen}
       />
-    </Sidebar>
+    </>
   );
 }

@@ -3,10 +3,7 @@ import React, { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { layerManager } from "@/services/LayerManager";
-import {
-  ensureLocalFontDirectory,
-  localFontManager,
-} from "@/services/LocalFontManager";
+import { localFontManager } from "@/services/LocalFontManager";
 import { useLayerContext } from "@/context/LayerContext";
 import { IText } from "fabric";
 import { SingleFontLoad } from "@/services/singleFontLoad";
@@ -25,9 +22,7 @@ import {
 import PropertyInput from "../customUI/PropertyInput";
 import { Axis3D, Blend, Type } from "lucide-react";
 import { Button } from "../ui/button";
-import { open } from "@tauri-apps/plugin-dialog";
-import { basename, join } from "@tauri-apps/api/path";
-import { copyFile } from "@tauri-apps/plugin-fs";
+import { platform } from "@/platform";
 import { useToast } from "@/hooks/use-toast";
 
 const TextLayerProperties: React.FC = () => {
@@ -92,7 +87,6 @@ const TextLayerProperties: React.FC = () => {
 
   useEffect(() => {
     loadFonts();
-    // preloadCustomFonts();
   }, []);
 
   useEffect(() => {
@@ -231,30 +225,8 @@ const TextLayerProperties: React.FC = () => {
 
   const handleFontUpload = async () => {
     try {
-      const selectedFile = await open({
-        multiple: true,
-        directory: false,
-        filters: [{ name: "Fonts", extensions: ["ttf", "otf"] }],
-      });
-
-      if (!selectedFile) return;
-
-      const fontPath = await ensureLocalFontDirectory();
-
-      // Handle both single file and multiple file selections
-      const files = Array.isArray(selectedFile) ? selectedFile : [selectedFile];
-
-      const uploadedFontPaths = await Promise.all(
-        files.map(async (path: string) => {
-          const fontName = await basename(path);
-          if (!fontName)
-            throw new Error(`Could not determine the filename for ${path}`);
-
-          const newPath = await join(fontPath, fontName);
-          await copyFile(path, newPath);
-          return newPath;
-        }),
-      );
+      const uploadedFontPaths = await platform.importFonts();
+      if (uploadedFontPaths.length === 0) return;
 
       const refreshedFonts = await loadFonts();
       const newlyAddedFont = uploadedFontPaths

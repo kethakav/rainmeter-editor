@@ -87,7 +87,10 @@ export interface SavedLayer {
   locked: boolean;
   measure: string;
   fontName: string;
-  /** Absolute image path for image/rotator layers; "" otherwise. */
+  /**
+   * Image of image/rotator layers: an absolute path, or a key of
+   * `ProjectFile.images`. "" for other layers.
+   */
   imageSrc: string;
   properties: LayerProperties[];
   /** Fabric `toObject()` data. Image `src` is left out: see `imageSrc`. */
@@ -102,6 +105,12 @@ export interface ProjectFile {
   background: SavedBackground | null;
   /** Bottom to top, the same order as LayerManager.layers. */
   layers: SavedLayer[];
+  /**
+   * Images stored in the file itself, as PNG data URLs by `imageSrc`. Written
+   * by the browser version, which has no image paths; only in saved files,
+   * never in the snapshots used for undo.
+   */
+  images?: Record<string, string>;
 }
 
 export class ProjectFormatError extends Error {
@@ -137,7 +146,7 @@ function serializeLayer(layer: SerializableLayer): SavedLayer {
   const object: FabricData = toJsonData(
     layer.fabricObject.toObject(EXTRA_FABRIC_PROPS),
   );
-  // The asset URL is derived from imageSrc on load (convertFileSrc).
+  // The asset URL is derived from imageSrc on load (platform.imageUrl).
   if (layer.imageSrc && isImageData(object)) delete object.src;
 
   let uiElements: FabricData | null = null;
@@ -177,6 +186,47 @@ export function serializeProject(state: {
     app: "rainmeter-editor",
     background: state.background ? serializeBackground(state.background) : null,
     layers: state.layers.map(serializeLayer),
+  };
+}
+
+const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
+
+export function pngToDataUrl(bytes: Uint8Array): string {
+  let binary = "";
+  // In chunks: spreading a whole image overflows the argument limit.
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return PNG_DATA_URL_PREFIX + btoa(binary);
+}
+
+export function dataUrlToBytes(dataUrl: string): Uint8Array<ArrayBuffer> {
+  let binary: string;
+  try {
+    binary = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+  } catch {
+    throw new ProjectFormatError("The project's images are invalid.");
+  }
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+
+/** Image sources used by the project's layers, without duplicates. */
+export function projectImageSources(project: ProjectFile): string[] {
+  const sources = project.layers.map((l) => l.imageSrc).filter(Boolean);
+  return [...new Set(sources)];
+}
+
+/** Copy of the project with layers pointed at other image sources. */
+export function replaceImageSources(
+  project: ProjectFile,
+  replacements: Map<string, string>,
+): ProjectFile {
+  return {
+    ...project,
+    layers: project.layers.map((layer) => ({
+      ...layer,
+      imageSrc: replacements.get(layer.imageSrc) ?? layer.imageSrc,
+    })),
   };
 }
 
@@ -227,6 +277,17 @@ export function parseProject(input: string | unknown): ProjectFile {
     }
   });
 
+  const images = data.images;
+  if (
+    images !== undefined &&
+    (!isRecord(images) ||
+      Object.values(images).some(
+        (v) => typeof v !== "string" || !v.startsWith(PNG_DATA_URL_PREFIX),
+      ))
+  ) {
+    throw new ProjectFormatError("The project's images are invalid.");
+  }
+
   return {
     ...(data as unknown as ProjectFile),
     background: (bg as SavedBackground | undefined) ?? null,
@@ -241,8 +302,8 @@ export type RestoredLayer<T> = Omit<SavedLayer, "object" | "uiElements"> & {
 export interface RestoreDeps<T> {
   /** Turn saved Fabric data back into an object (Fabric's enlivenObjects in the app). */
   reviveObject: (data: FabricData, layer: SavedLayer) => Promise<T>;
-  /** Image path to a URL the canvas can load (convertFileSrc in the app). */
-  toAssetUrl: (path: string) => string;
+  /** Image source to a URL the canvas can load. `data` is the image's object. */
+  toAssetUrl: (source: string, data: FabricData) => string;
 }
 
 /**
@@ -257,7 +318,7 @@ export async function restoreProject<T>(
   for (const saved of project.layers) {
     const objectData = toJsonData(saved.object);
     if (saved.imageSrc && isImageData(objectData)) {
-      objectData.src = deps.toAssetUrl(saved.imageSrc);
+      objectData.src = deps.toAssetUrl(saved.imageSrc, objectData);
     }
     const fabricObject = await deps.reviveObject(objectData, saved);
     const UIElements = saved.uiElements

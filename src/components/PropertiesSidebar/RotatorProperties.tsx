@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "../ui/select";
 import { Button } from "../ui/button";
-import { open } from "@tauri-apps/plugin-dialog";
+import { changeSelectedImage } from "@/services/imageActions";
 
 const RotatorLayerProperties: React.FC = () => {
   const canvas = layerManager.getCanvas();
@@ -218,20 +218,6 @@ const RotatorLayerProperties: React.FC = () => {
     }
   };
 
-  const handleImageSourceUpdate = async () => {
-    const selectedFile = await open({
-      title: "Select an Image",
-      filters: [
-        {
-          name: "Images",
-          extensions: ["png"],
-        },
-      ],
-    });
-    if (!selectedFile) return;
-    layerManager.updateImageForSelectedLayer(selectedFile);
-  };
-
   const handleMeasureTypeChange = (value: string) => {
     setMeasureType(value);
     if (value === "time") {
@@ -258,7 +244,7 @@ const RotatorLayerProperties: React.FC = () => {
           {/* Source */}
           <Button
             variant="outline"
-            onClick={handleImageSourceUpdate}
+            onClick={() => void changeSelectedImage()}
             className="shadow-none"
           >
             Change Rotator Image

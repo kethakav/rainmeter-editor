@@ -14,6 +14,15 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [build] Browser version: `npm run build:web` makes a static site in `dist-web/`; `src/platform` holds everything that differs between the Windows app and the browser, ESLint keeps Tauri imports inside `src/platform/tauri`. `npm run dev` now runs the real browser version; the Tauri mock is gone (`docs/browser-version.md`)
+- [export] Browser: download the skin as `.zip` or as a `.rmskin` installer (`skinPackage.ts`). The Windows export writes the same files as before
+- [layers] Projects can hold their images in an optional `images` field (written by the browser version); the Windows app writes them to its data folder on open. Opening a project says which of its fonts are missing
+- [layers] Browser: the last project is restored on reload (`autosave.ts`), New Project button, old projects ask for their images
+- [image] Changing an image refreshes the size fields and is an undo step right away (it waited for the next click)
+- [fonts] Browser: imported fonts are kept in browser storage; web builds publish only fonts whose license text allows it (`WEB_FONTS` in `vite.config.ts`)
+- [rotator] The rotator helpers follow the dragged layer exactly: they drifted when zoomed and broke on touch screens
+- [ui] Below 1024px the canvas uses the full width and the panels open over it, so the editor works on phones and narrow windows (properties and Export were unreachable)
+- [build] Remove unused `FontPreload.ts`; `npm run typecheck` also checks `vite.config.ts`
 - [ui] Window title is "Rainmeter Editor"; removed the "Coming Soon" RAM/Network measure entries and Account footer; background color note shortened to one line; unused `Topbar.tsx` deleted
 - [ui] Number fields have limits (sizes and font size at least 1, opacity 0-100, radius and stroke at least 0); out-of-range input is clamped on blur
 - [export] Export dialog: Name is required, Enter submits, fields are remembered, cancelling the folder picker no longer shows "Export Failed", an existing skin folder asks before being overwritten, and errors show the real message

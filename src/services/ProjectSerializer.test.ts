@@ -8,11 +8,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  dataUrlToBytes,
   EXTRA_FABRIC_PROPS,
   FabricData,
   parseProject,
+  pngToDataUrl,
   ProjectFormatError,
   projectFontFamilies,
+  projectImageSources,
+  replaceImageSources,
   restoreProject,
   SerializableBackground,
   SerializableLayer,
@@ -368,6 +372,48 @@ describe("ProjectSerializer", () => {
     ]);
     const { ini } = exportIni(restored.layers, restored.background);
     await expect(ini).toMatchFileSnapshot("./__snapshots__/project-v1.ini");
+  });
+
+  describe("images stored in the file", () => {
+    const project = serializeProject({ layers: sampleLayers(), background });
+
+    it("snapshots never contain image data", () => {
+      expect(project).not.toHaveProperty("images");
+    });
+
+    it("survive a round trip byte for byte", () => {
+      // Longer than one chunk of pngToDataUrl, with every byte value.
+      const bytes = Uint8Array.from({ length: 70_000 }, (_, i) => i % 256);
+      const images = { "image:a": pngToDataUrl(bytes) };
+      const parsed = parseProject(JSON.stringify({ ...project, images }));
+      expect(dataUrlToBytes(parsed.images!["image:a"])).toEqual(bytes);
+    });
+
+    it("rejects anything but PNG data", () => {
+      for (const images of [
+        { a: "https://example.com/a.png" },
+        { a: 5 },
+        ["x"],
+      ]) {
+        expect(() => parseProject({ ...project, images })).toThrow(/images/);
+      }
+    });
+
+    it("lists and replaces image sources without changing the original", () => {
+      expect(projectImageSources(project)).toEqual([
+        "C:/images/logo.png",
+        "C:/images/hand.png",
+      ]);
+      const replaced = replaceImageSources(
+        project,
+        new Map([["C:/images/logo.png", "image:a"]]),
+      );
+      expect(projectImageSources(replaced)).toEqual([
+        "image:a",
+        "C:/images/hand.png",
+      ]);
+      expect(projectImageSources(project)[0]).toBe("C:/images/logo.png");
+    });
   });
 
   describe("parseProject", () => {
