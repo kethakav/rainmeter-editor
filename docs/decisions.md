@@ -28,7 +28,7 @@ snapshot would be copied each time. Data is added to the project only when it is
 written to a file (`embedImages`). Images are never dropped from memory during a
 session, because an undo step may still refer to them.
 
-## The project format stays at version 1 with images inside
+## Images inside the project file didn't need a new format version
 
 `images` is optional and `imageSrc` may now be a key of it. That could count as
 re-meaning a field, but no released version could open projects yet (0.3.1 has no
@@ -54,51 +54,44 @@ unsaved changes counts as unsaved until the next save.
 manual: the 16-byte footer must hold the exact zip size, `RMSKIN.ini` must be at
 the root. `RMSKIN.ini` is UTF-16 so names with accents work in every version.
 
+## The canvas is our own code, without a drawing library
+
+`src/canvas/Stage.ts`, `handles.ts` and `src/meters`. Until 0.3.1 the editor used
+Fabric.js, whose objects were also the layer data, the saved project and what the
+exporter read. Fabric's rules differ from Rainmeter's (text height, origin at the
+center, resizing by stretching), so what the editor showed and what it exported
+drifted apart. `docs/canvas-research.md` compares the alternatives.
+
+- **Layers are plain data** (`layer.meter`), shaped like Rainmeter's meters and
+  relative to the skin's top-left corner. Drawing, export and saving all read it.
+- **Meters are replaced, never modified**, so React and undo can compare
+  references.
+- **Positions and sizes are whole pixels** when dragged, because Rainmeter cuts
+  fractions off. The panels accept fractions; the exporter rounds them.
+- **Text is measured with the font's own ascent and descent**, as DirectWrite
+  does. Not yet compared with a screenshot of real Rainmeter.
+- **Text is edited in a real text field** laid over the canvas, which brings
+  selection, phone keyboards and input methods for free.
+
+Write drawing code from Rainmeter's manual and screenshots, not from its source:
+Rainmeter is GPL v2 and this editor is MIT.
+
+## Rotators scale as a whole, and stretched images turn by matrix
+
+`SkinIniBuilder.ts`. Rainmeter never resizes a Rotator's picture, so `#Scale#` on
+W and H would grow the box and not the needle. Rotators are written unscaled with
+`TransformationMatrix=#Scale#; 0; 0; #Scale#; 0; 0`. `ImageRotate` turns a picture
+before stretching it into W and H, which distorts pictures that don't have their
+own proportions; those get a `TransformationMatrix` instead.
+
 ## Undo/redo stores whole-project snapshots, recorded after interactions
 
-`undoRedo.ts` + `History.ts`. Each step is the JSON from
-`getProjectSnapshot()`, restored with `loadProject(..., { isUndoStep: true })`.
-There are no per-action commands, because the property panels change Fabric
-objects directly and fire no LayerManager events: commands would miss most
-edits. A step is recorded 300 ms after the last `pointerup`/`keyup`/`change`
-on the page or layer-list change, and only if the snapshot differs, so a drag
-or a burst of typing becomes one step. It never records on canvas renders:
-taking a snapshot with a multi-selection dissolves and rebuilds the selection,
-which renders, which would record again in a loop. For the same reason
-background captures skip while a multi-selection is active; undo/redo capture
-it right before stepping. An undo step keeps the saved baseline, so undoing
-back to the saved state clears the unsaved-changes warning. After a restore the
-rebuilt state is re-serialized into the history, so tiny number differences
-from Fabric don't count as a new edit and wipe the redo steps. Restores rebuild
-every object, which is fine for skin-sized projects; if projects get large,
-diff the snapshots instead.
-
-## Text layers are anchored top-left, and older ones are converted on load
-
-`LayerManager.addTextLayer` and `anchorTopLeft` (used by `loadProject`). The
-exporter writes `left`/`top` as Rainmeter's X/Y, which for left-aligned text is
-the top-left corner and the point `Angle` turns around. Fabric 7's default
-center origin exported text half its size too far right and down. Projects saved
-before the fix hold a center origin; loading re-anchors them so they stay where
-the editor showed them, and their exported X/Y become right. Removing the
-conversion makes those projects export wrong again.
-
-## Meters get their own data and drawing, one type at a time
-
-`src/meters`. Each layer type moves from "Fabric object is the data" to our own
-Rainmeter-shaped data with our own drawing, hosted in a Fabric object that only
-selects and drags (`docs/canvas-research.md` says why). Bars are first; the
-other types still use Fabric objects, so the serializer and exporter handle both
-(`meter` or `object`) until the last one has moved.
-
-`BarObject` keeps position and size in Fabric's `left`/`top`/`width`/`height`
-and builds `meter` from them on read. Fabric changes those fields while
-dragging, so a second copy would drift. It sets a top-left origin because Fabric
-7 defaults to center and Rainmeter's X/Y is the top-left corner.
-
-Bar positions stay in canvas coordinates, like every other layer and the skin
-background; the exporter subtracts the background's position. The exporter
-rounds them, because Rainmeter cuts fractions off.
+`undoRedo.ts` + `History.ts`. Each step is the JSON from `getProjectSnapshot()`,
+restored with `loadProject(..., { isUndoStep: true })`. A step is recorded 300 ms
+after the last `pointerup`/`keyup`/`change` on the page or layer-list change, and
+only if the snapshot differs, so a drag or a burst of typing becomes one step. An
+undo step keeps the saved baseline, so undoing back to the saved state clears the
+unsaved-changes warning.
 
 ## Closing the window always works, even if the unsaved-changes check fails
 
@@ -111,20 +104,9 @@ double effects don't register it twice.
 
 ## Unsaved changes are detected by comparing snapshots, not with a dirty flag
 
-`LayerManager.hasUnsavedChanges()` serializes the current state and compares it
-with the JSON of the last save/load. The property panels change Fabric objects
-directly without notifying LayerManager, so a flag set on layer events would
-miss most edits. The comparison also clears itself when a change is undone by
+`LayerManager.hasUnsavedChanges()` compares the current state's JSON with that of
+the last save/load. The warning also clears itself when a change is undone by
 hand. It only runs when needed (before opening a project or closing).
-
-## Loading rebuilds objects with Fabric, not with the `add*Layer` methods
-
-`LayerManager.loadProject` uses Fabric's `enlivenObjects` and then the shared
-`addLayer`. `addTextLayer`, `addRotatorLayer`, etc. build fixed default objects,
-fetch default images from the platform, and `addRotatorLayer` also
-adds a separate background image layer, so they can't recreate a saved object.
-All objects are rebuilt **before** the canvas is cleared, so a file that fails
-to load leaves the current project untouched.
 
 ## Images are saved by path, not embedded
 
@@ -138,6 +120,5 @@ machines (see `docs/project-format.md`, Limits).
 
 INI generation and project serialization import nothing from Tauri or the
 filesystem; `ExportToINI.ts` and `ProjectIO.ts` do the I/O through `platform`. That keeps them
-testable with Vitest. Tests use plain stub objects instead of Fabric objects,
-because Fabric needs a DOM (and text needs a real canvas) that the Node test
-environment doesn't have.
+testable with Vitest, like `src/meters` and `src/canvas/handles.ts`, which get
+their canvas and images passed in.

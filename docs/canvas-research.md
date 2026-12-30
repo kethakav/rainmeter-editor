@@ -27,7 +27,8 @@ Why:
 Before any of that, fix the text export bug below. It is a small fix.
 
 **Update, 30 December 2026:** the owner chose this path, and text position, black
-text and the font size factor are fixed on this branch. The rest of the report
+text and the font size factor are fixed on this branch. All steps
+of the plan up to removing Fabric are done on the `next` branch. The rest of the report
 describes the state before that fix.
 
 ## What limits us today
@@ -40,12 +41,15 @@ Only the redraw is ours; it has not been compared with real Rainmeter yet.
 | -------------------------- | ------------------------------------------------------------ | ----------------------- |
 | Any text                   | Default text lands 72 px right and 16 px down of where shown | Editor                  |
 | Rotated text               | Same cause; also turns around the wrong point                | Editor                  |
-| Resized rotator            | Rainmeter keeps the picture's own size; the editor grows it  | Editor                  |
+| Resized rotator\*\*        | Rainmeter keeps the picture's own size; the editor grows it  | Editor                  |
 | Rotator with a moved pivot | Needle 35 px sideways, 20 px up (Offset Y 40, start 60°)     | Editor                  |
 | Stretched + rotated image  | Shape comes out different                                    | Editor, and Rainmeter\* |
 | Text height                | Up to 23 px off at 48 px, depending on the font              | **Fabric**              |
 | Text cut with "…"          | Fabric has no such feature                                   | **Fabric**              |
 | Rectangle, triangle, bar   | Match (a bar is 1 px too big)                                | –                       |
+
+\*\* Correction: users could not do this. The panel has no size fields for
+rotators; the test set the size directly.
 
 \* `ImageRotate` turns a picture before stretching it. Stretch-then-turn needs
 `TransformationMatrix`. **[read]**

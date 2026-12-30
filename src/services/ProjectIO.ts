@@ -68,7 +68,6 @@ export async function openProject(): Promise<OpenResult | null> {
 
 /** Start over with an empty skin. Returns false if cancelled. */
 export async function newProject(): Promise<boolean> {
-  if (!layerManager.blankProject) return false;
   if (!(await confirmDiscard("start a new project", "Discard and start"))) {
     return false;
   }

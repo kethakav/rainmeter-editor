@@ -83,13 +83,5 @@ export function installAutosave() {
     start();
   };
 
-  // The canvas announces its first project when it is ready.
-  let started = false;
-  const restoreOnce = () => {
-    if (started) return;
-    started = true;
-    void restore();
-  };
-  if (layerManager.getSkinBackground()) restoreOnce();
-  else layerManager.subscribeToProjectReset(restoreOnce);
+  void restore();
 }

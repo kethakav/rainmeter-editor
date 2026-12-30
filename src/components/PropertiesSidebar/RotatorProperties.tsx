@@ -1,8 +1,5 @@
+import { useSelectedMeter } from "@/hooks/use-editor";
 import { ROTATOR_MEASURES, measuresIn } from "@/services/measures";
-import { useLayerContext } from "@/context/LayerContext";
-import { layerManager } from "@/services/LayerManager";
-import { Circle, FabricImage, Group } from "fabric";
-import { useEffect, useState } from "react";
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -25,212 +22,19 @@ import {
 import { Button } from "../ui/button";
 import { changeSelectedImage } from "@/services/imageActions";
 
+/** What choosing a measure type selects. */
+const FIRST_MEASURE: Record<string, string> = {
+  time: "rotator-time-second",
+  cpu: "rotator-cpu-average",
+  disk: "rotator-disk-c-usage",
+};
+
 const RotatorLayerProperties: React.FC = () => {
-  const canvas = layerManager.getCanvas();
-  const { selectedLayer } = useLayerContext();
-  const selectedLayerId = selectedLayer?.id;
-
-  const [measureType, setMeasureType] = useState<string>("custom-text");
-  const [category, setCategory] = useState<string>("");
-
-  const [rotatorLayerProperties, setRotatorLayerProperties] = useState({
-    x: "",
-    y: "",
-    height: "",
-    width: "",
-    offsetX: "",
-    offsetY: "",
-    rotation: "",
-    startAngle: "",
-    rotationAngle: "",
-    source: "",
-    measure: "rotator-time-second",
-  });
-
-  const getMeasureTypeAndCategory = (measure: string) => {
-    if (measure.startsWith("rotator-time-")) {
-      return { type: "time", category: "" };
-    }
-    if (measure.startsWith("rotator-cpu-")) {
-      return { type: "cpu", category: "" };
-    }
-    if (measure.startsWith("rotator-disk-")) {
-      return { type: "disk", category: "" };
-    }
-    return { type: "time", category: "" };
-  };
-
-  useEffect(() => {
-    const layer = layerManager
-      .getLayers()
-      .find((layer) => layer.id === selectedLayerId);
-    const updateLayerProperties = () => {
-      if (layer && layer.type === "rotator") {
-        const rotatorLayer = layer.fabricObject as FabricImage;
-        const measure = layer.measure || "rotator-time-second";
-        const { type, category: newCategory } =
-          getMeasureTypeAndCategory(measure);
-        console.log(category); // Do not delete, this is here because Tauri won't build the app with unused variables (category)
-
-        setRotatorLayerProperties({
-          x: rotatorLayer.left?.toString() || "0",
-          y: rotatorLayer.top?.toString() || "0",
-          height:
-            (rotatorLayer.scaleY * rotatorLayer.height)?.toString() || "100",
-          width:
-            (rotatorLayer.scaleX * rotatorLayer.width)?.toString() || "100",
-          offsetX:
-            layer.properties
-              .find((prop) => prop.property === "offsetX")
-              ?.value.toString() || "0",
-          offsetY:
-            layer.properties
-              .find((prop) => prop.property === "offsetY")
-              ?.value.toString() || "0",
-          startAngle:
-            layer.properties
-              .find((prop) => prop.property === "startAngle")
-              ?.value.toString() || "0",
-          rotationAngle:
-            layer.properties
-              .find((prop) => prop.property === "rotationAngle")
-              ?.value.toString() || "90",
-          rotation: rotatorLayer.angle?.toString() || "0",
-          source: layer.imageSrc || "",
-          measure: measure,
-        });
-
-        setMeasureType(type);
-        setCategory(newCategory);
-      }
-    };
-    updateLayerProperties();
-
-    if (canvas) {
-      canvas.on("selection:created", updateLayerProperties);
-      canvas.on("selection:updated", updateLayerProperties);
-      canvas.on("object:modified", updateLayerProperties);
-      canvas.on("object:added", updateLayerProperties);
-      canvas.on("object:moving", updateLayerProperties);
-    }
-
-    return () => {
-      if (canvas) {
-        canvas.off("selection:created", updateLayerProperties);
-        canvas.off("selection:updated", updateLayerProperties);
-        canvas.off("object:modified", updateLayerProperties);
-        canvas.off("object:added", updateLayerProperties);
-        canvas.off("object:moving", updateLayerProperties);
-      }
-    };
-  }, [selectedLayerId]);
-
-  const handleInputChange = (
-    field: keyof typeof rotatorLayerProperties,
-    value: string,
-  ) => {
-    if (selectedLayerId) {
-      const layer = layerManager
-        .getLayers()
-        .find((layer) => layer.id === selectedLayerId);
-      if (layer && layer.type === "rotator") {
-        const rotatorLayer = layer.fabricObject as FabricImage;
-        const rotatorUI = layer.UIElements;
-        if (field === "x") {
-          rotatorLayer.set({ left: Number(value) });
-          rotatorUI.set({ left: Number(value) });
-        } else if (field === "y") {
-          rotatorLayer.set({ top: Number(value) });
-          rotatorUI.set({ top: Number(value) });
-        }
-
-        const numValue = Math.max(1, Number(value)); // Ensure minimum value is 1
-        if (field === "width") {
-          rotatorLayer.scaleX = numValue / (rotatorLayer.width || 1);
-          setRotatorLayerProperties((prev) => ({
-            ...prev,
-            width: numValue.toString(),
-          }));
-        }
-        if (field === "height") {
-          rotatorLayer.scaleY = numValue / (rotatorLayer.height || 1);
-          setRotatorLayerProperties((prev) => ({
-            ...prev,
-            height: numValue.toString(),
-          }));
-        }
-
-        if (field === "offsetX" || field === "offsetY") {
-          const numValue = Number(value);
-          const prop = layer.properties.find((prop) => prop.property === field);
-          if (prop) {
-            prop.value = numValue.toString();
-          } else {
-            layer.properties.push({
-              property: field,
-              value: numValue.toString(),
-            });
-          }
-          // update fabricobject.UIElements
-          if (field === "offsetX") {
-            layer.UIElements.set("left", layer.fabricObject.left + numValue);
-          } else if (field === "offsetY") {
-            layer.UIElements.set("top", layer.fabricObject.top + numValue);
-          }
-        }
-
-        if (field === "startAngle" || field === "rotationAngle") {
-          const numValue = Number(value);
-          const prop = layer.properties.find((prop) => prop.property === field);
-          if (prop) {
-            prop.value = numValue.toString();
-          } else {
-            layer.properties.push({
-              property: field,
-              value: numValue.toString(),
-            });
-          }
-
-          const UIGroup = layer.UIElements as Group;
-          const rangeIndicator = UIGroup._objects[1] as Circle;
-
-          if (field === "startAngle") {
-            // rangeIndicator.set('startAngle', numValue);
-            rangeIndicator.set("angle", numValue - 90);
-            rotatorLayer.set("angle", numValue);
-          } else if (field === "rotationAngle") {
-            rangeIndicator.set("endAngle", numValue);
-          }
-        }
-        if (field === "source") {
-          layerManager.updateImageForSelectedLayer(value);
-        }
-        if (field === "measure") {
-          // layer.measure = value;
-          layerManager.updateMeasureForSelectedLayer(value);
-        }
-
-        setRotatorLayerProperties((prev) => ({ ...prev, [field]: value }));
-
-        rotatorLayer.setCoords();
-        canvas?.renderAll();
-      }
-    }
-  };
-
-  const handleMeasureTypeChange = (value: string) => {
-    setMeasureType(value);
-    if (value === "time") {
-      setCategory("time"); // Add the correct one
-      handleInputChange("measure", "rotator-time-second");
-    } else if (value === "cpu") {
-      setCategory("cpu"); // Add the correct one
-      handleInputChange("measure", "rotator-cpu-average");
-    } else if (value === "disk") {
-      setCategory("disk"); // Add the correct one
-      handleInputChange("measure", "rotator-disk-c-usage");
-    }
-  };
+  const selected = useSelectedMeter("rotator");
+  if (!selected) return null;
+  const { layer, meter, change, setMeasure } = selected;
+  const measureType =
+    ROTATOR_MEASURES.find((m) => m.id === layer.measure)?.category ?? "time";
 
   return (
     <div>
@@ -259,16 +63,16 @@ const RotatorLayerProperties: React.FC = () => {
           <PropertyInput
             id="rotator-x"
             label="X"
-            value={rotatorLayerProperties.x}
-            onChange={(value) => handleInputChange("x", value)}
+            value={String(meter.x)}
+            onChange={(value) => change({ x: Number(value) })}
           />
 
           {/* Y Position */}
           <PropertyInput
             id="rotator-y"
             label="Y"
-            value={rotatorLayerProperties.y}
-            onChange={(value) => handleInputChange("y", value)}
+            value={String(meter.y)}
+            onChange={(value) => change({ y: Number(value) })}
           />
         </div>
       </SidebarGroup>
@@ -281,8 +85,8 @@ const RotatorLayerProperties: React.FC = () => {
             id="rotator-offset-x"
             label="Offset X"
             icon={UnfoldHorizontal}
-            value={rotatorLayerProperties.offsetX}
-            onChange={(value) => handleInputChange("offsetX", value)}
+            value={String(meter.offsetX)}
+            onChange={(value) => change({ offsetX: Number(value) })}
           />
 
           {/* Offset Y */}
@@ -290,8 +94,8 @@ const RotatorLayerProperties: React.FC = () => {
             id="rotator-offset-y"
             label="Offset Y"
             icon={UnfoldVertical}
-            value={rotatorLayerProperties.offsetY}
-            onChange={(value) => handleInputChange("offsetY", value)}
+            value={String(meter.offsetY)}
+            onChange={(value) => change({ offsetY: Number(value) })}
           />
         </div>
       </SidebarGroup>
@@ -304,8 +108,8 @@ const RotatorLayerProperties: React.FC = () => {
             id="rotator-start-angle"
             label="Start Angle"
             icon={CircleArrowOutUpRight}
-            value={rotatorLayerProperties.startAngle}
-            onChange={(value) => handleInputChange("startAngle", value)}
+            value={String(meter.startAngle)}
+            onChange={(value) => change({ startAngle: Number(value) })}
           />
 
           {/* Rotation Angle */}
@@ -313,8 +117,8 @@ const RotatorLayerProperties: React.FC = () => {
             id="rotator-rotation-angle"
             label="Rotation Angle"
             icon={RotateCw}
-            value={rotatorLayerProperties.rotationAngle}
-            onChange={(value) => handleInputChange("rotationAngle", value)}
+            value={String(meter.rotationAngle)}
+            onChange={(value) => change({ rotationAngle: Number(value) })}
           />
         </div>
       </SidebarGroup>
@@ -325,8 +129,7 @@ const RotatorLayerProperties: React.FC = () => {
           {/* Select Measure Type */}
           <Select
             value={measureType}
-            onValueChange={handleMeasureTypeChange}
-            defaultValue="custom-text"
+            onValueChange={(type) => setMeasure(FIRST_MEASURE[type])}
           >
             <SelectTrigger id="measure-select" className="w-52 shadow-none">
               <SelectValue placeholder="Select Measure Type" />
@@ -344,11 +147,7 @@ const RotatorLayerProperties: React.FC = () => {
           <SidebarGroupLabel>Time Measure</SidebarGroupLabel>
           <div className="flex space-x-4 px-2 py-2">
             {/* Select Measure Category */}
-            <Select
-              value={rotatorLayerProperties.measure}
-              onValueChange={handleInputChange.bind(null, "measure") as any}
-              defaultValue="time"
-            >
+            <Select value={layer.measure} onValueChange={setMeasure}>
               <SelectTrigger id="category-select" className="w-52 shadow-none">
                 <SelectValue placeholder="Select Time Measure" />
               </SelectTrigger>
@@ -368,11 +167,7 @@ const RotatorLayerProperties: React.FC = () => {
           <SidebarGroupLabel>CPU Measure</SidebarGroupLabel>
           <div className="flex space-x-4 px-2 py-2">
             {/* Select Measure Category */}
-            <Select
-              value={rotatorLayerProperties.measure}
-              onValueChange={handleInputChange.bind(null, "measure") as any}
-              defaultValue="time"
-            >
+            <Select value={layer.measure} onValueChange={setMeasure}>
               <SelectTrigger id="category-select" className="w-52 shadow-none">
                 <SelectValue placeholder="Select CPU Measure" />
               </SelectTrigger>
@@ -392,11 +187,7 @@ const RotatorLayerProperties: React.FC = () => {
           <SidebarGroupLabel>Disk Measure</SidebarGroupLabel>
           <div className="flex space-x-4 px-2 py-2">
             {/* Select Measure Category */}
-            <Select
-              value={rotatorLayerProperties.measure}
-              onValueChange={handleInputChange.bind(null, "measure") as any}
-              defaultValue="rotator-disk-c-usage"
-            >
+            <Select value={layer.measure} onValueChange={setMeasure}>
               <SelectTrigger id="category-select" className="w-52 shadow-none">
                 <SelectValue placeholder="Select Disk Measure" />
               </SelectTrigger>

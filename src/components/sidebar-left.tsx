@@ -1,7 +1,6 @@
 "use client";
 
 // import * as React from "react"
-import { useEffect, useState } from "react";
 import { FilePlus, Import, Save } from "lucide-react";
 
 // import { NavFavorites } from "@/components/nav-favorites"
@@ -30,7 +29,8 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { layerManager } from "@/services/LayerManager";
 import { Button } from "./ui/button";
-import { useLayerContext } from "@/context/LayerContext";
+import { useEditor } from "@/hooks/use-editor";
+import type { LayerConfig } from "@/types/layers";
 import {
   closestCenter,
   DndContext,
@@ -51,25 +51,12 @@ import {
   saveProjectAction,
 } from "@/services/projectActions";
 
-interface Layer {
-  id: string;
-  name: string;
-  type: string;
-}
-
 interface SortableItemProps {
-  layer: Layer;
+  layer: LayerConfig;
   isSelected: boolean;
-  onSelect: (id: string) => void;
-  onDelete: (id: string) => void;
 }
 
-const SortableItem: React.FC<SortableItemProps> = ({
-  layer,
-  isSelected,
-  onSelect,
-  onDelete,
-}) => {
+const SortableItem: React.FC<SortableItemProps> = ({ layer, isSelected }) => {
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({ id: layer.id });
 
@@ -80,12 +67,10 @@ const SortableItem: React.FC<SortableItemProps> = ({
 
   const handleClick = () => {
     layerManager.selectLayer(layer.id);
-    onSelect(layer.id);
   };
 
   const handleDelete = () => {
     layerManager.removeLayer(layer.id);
-    onDelete(layer.id);
   };
 
   return (
@@ -122,16 +107,10 @@ const SortableItem: React.FC<SortableItemProps> = ({
 };
 
 const SidebarLeft: React.FC = () => {
-  const [layers, setLayers] = useState<Layer[]>(layerManager.getLayers());
-  const { selectedLayer, setSelectedLayer } = useLayerContext();
-
-  const setSelectedLayerId = (id: string) => {
-    const layer = layerManager.getLayers().find((layer) => layer.id === id);
-    if (!layer) return;
-    setSelectedLayer(layer);
-  };
-
-  const selectedLayerId = selectedLayer?.id;
+  // The list shows the top layer first.
+  const bottomUp = useEditor(() => layerManager.layers);
+  const layers = [...bottomUp].reverse();
+  const selectedIds = useEditor(() => layerManager.selectedIds);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -156,36 +135,8 @@ const SidebarLeft: React.FC = () => {
         layerManager.reorderLayers(
           newLayerOrder.map((layer) => layer.id).reverse(),
         );
-        setLayers(newLayerOrder);
-        layerManager.updateCanvasLayerOrder();
       }
     }
-  };
-
-  useEffect(() => {
-    const updateLayers = () => {
-      setLayers(layerManager.getLayers().reverse());
-    };
-
-    layerManager.subscribeToLayerChanges(updateLayers);
-
-    return () => {
-      layerManager.unsubscribeFromLayerChanges(updateLayers);
-    };
-  }, []);
-
-  // Update the selected layer state when the selectedLayerId changes
-  useEffect(() => {
-    setLayers((prevLayers) =>
-      prevLayers.map((layer) => ({
-        ...layer,
-        isSelected: layer.id === selectedLayerId,
-      })),
-    );
-  }, [selectedLayerId]);
-
-  const handleDeleteLayer = () => {
-    setLayers(layerManager.getLayers().reverse());
   };
 
   return (
@@ -273,9 +224,7 @@ const SidebarLeft: React.FC = () => {
                   <SidebarMenuItem key={layer.id} className="px-2">
                     <SortableItem
                       layer={layer}
-                      isSelected={layer.id === selectedLayerId}
-                      onSelect={setSelectedLayerId}
-                      onDelete={handleDeleteLayer}
+                      isSelected={selectedIds.includes(layer.id)}
                     />
                   </SidebarMenuItem>
                 ))}

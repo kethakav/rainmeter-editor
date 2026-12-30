@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSelectedMeter } from "@/hooks/use-editor";
 import PropertyInput from "../customUI/PropertyInput";
 import {
   SidebarGroup,
@@ -6,102 +6,13 @@ import {
   SidebarSeparator,
 } from "../ui/sidebar";
 import { Axis3D } from "lucide-react";
-import { layerManager } from "@/services/LayerManager";
-import { useLayerContext } from "@/context/LayerContext";
-import { FabricImage } from "fabric";
 import { changeSelectedImage } from "@/services/imageActions";
 import { Button } from "../ui/button";
 
 const ImageLayerProperties: React.FC = () => {
-  const canvas = layerManager.getCanvas();
-  const { selectedLayer } = useLayerContext();
-  const selectedLayerId = selectedLayer?.id;
-
-  const [imageLayerProperties, setImageLayerProperties] = useState({
-    x: "",
-    y: "",
-    rotation: "",
-    height: "",
-    width: "",
-  });
-
-  useEffect(() => {
-    const layer = layerManager
-      .getLayers()
-      .find((layer) => layer.id === selectedLayerId);
-    const updateLayerProperties = () => {
-      if (layer && layer.type === "image") {
-        const imageLayer = layer.fabricObject as FabricImage;
-        setImageLayerProperties({
-          x: imageLayer.left.toString(),
-          y: imageLayer.top.toString(),
-          rotation: imageLayer.angle.toString(),
-          height: (imageLayer.scaleY * imageLayer.height).toString(),
-          width: (imageLayer.scaleX * imageLayer.width).toString(),
-        });
-      }
-    };
-    updateLayerProperties();
-
-    if (canvas) {
-      canvas.on("selection:created", updateLayerProperties);
-      canvas.on("selection:updated", updateLayerProperties);
-      canvas.on("object:modified", updateLayerProperties);
-      canvas.on("object:added", updateLayerProperties);
-      canvas.on("object:moving", updateLayerProperties);
-    }
-
-    return () => {
-      if (canvas) {
-        canvas.off("selection:created", updateLayerProperties);
-        canvas.off("selection:updated", updateLayerProperties);
-        canvas.off("object:modified", updateLayerProperties);
-        canvas.off("object:added", updateLayerProperties);
-        canvas.off("object:moving", updateLayerProperties);
-      }
-    };
-  }, [selectedLayerId]);
-
-  const handleInputChange = (
-    field: keyof typeof imageLayerProperties,
-    value: string,
-  ) => {
-    if (selectedLayerId) {
-      const layer = layerManager
-        .getLayers()
-        .find((layer) => layer.id === selectedLayerId);
-      if (layer && layer.type === "image") {
-        const imageLayer = layer.fabricObject as FabricImage;
-        if (field === "x") {
-          imageLayer.set({ left: Number(value) });
-        } else if (field === "y") {
-          imageLayer.set({ top: Number(value) });
-        } else if (field === "rotation") {
-          imageLayer.set({ angle: Number(value) });
-        }
-        const numValue = Math.max(1, Number(value)); // Ensure minimum value is 1
-        if (field === "width") {
-          imageLayer.scaleX = numValue / (imageLayer.width || 1);
-          setImageLayerProperties((prev) => ({
-            ...prev,
-            width: numValue.toString(),
-          }));
-        }
-        if (field === "height") {
-          imageLayer.scaleY = numValue / (imageLayer.height || 1);
-          setImageLayerProperties((prev) => ({
-            ...prev,
-            height: numValue.toString(),
-          }));
-        }
-
-        setImageLayerProperties((prev) => ({ ...prev, [field]: value }));
-
-        imageLayer.setCoords();
-        canvas?.renderAll();
-      }
-    }
-  };
+  const selected = useSelectedMeter("image");
+  if (!selected) return null;
+  const { meter, change } = selected;
 
   return (
     <div>
@@ -130,16 +41,16 @@ const ImageLayerProperties: React.FC = () => {
           <PropertyInput
             id="image-x"
             label="X"
-            value={imageLayerProperties.x}
-            onChange={(value) => handleInputChange("x", value)}
+            value={String(meter.x)}
+            onChange={(value) => change({ x: Number(value) })}
           />
 
           {/* Y Position */}
           <PropertyInput
             id="image-y"
             label="Y"
-            value={imageLayerProperties.y}
-            onChange={(value) => handleInputChange("y", value)}
+            value={String(meter.y)}
+            onChange={(value) => change({ y: Number(value) })}
           />
         </div>
         <div className="flex space-x-4 px-2 py-2">
@@ -148,8 +59,8 @@ const ImageLayerProperties: React.FC = () => {
             id="image-width"
             label="W"
             min={1}
-            value={imageLayerProperties.width}
-            onChange={(value) => handleInputChange("width", value)}
+            value={String(meter.w)}
+            onChange={(value) => change({ w: Number(value) })}
           />
 
           {/* Height */}
@@ -157,8 +68,8 @@ const ImageLayerProperties: React.FC = () => {
             id="image-height"
             label="H"
             min={1}
-            value={imageLayerProperties.height}
-            onChange={(value) => handleInputChange("height", value)}
+            value={String(meter.h)}
+            onChange={(value) => change({ h: Number(value) })}
           />
         </div>
         <div className="flex space-x-4 px-2 py-2">
@@ -167,8 +78,8 @@ const ImageLayerProperties: React.FC = () => {
             id="image-rotation"
             label="Rotation"
             icon={Axis3D}
-            value={imageLayerProperties.rotation}
-            onChange={(value) => handleInputChange("rotation", value)}
+            value={String(meter.angle)}
+            onChange={(value) => change({ angle: Number(value) })}
           />
         </div>
       </SidebarGroup>

@@ -4,13 +4,24 @@
 import { ExportFormat, ExportResult, platform } from "@/platform";
 import { layerManager } from "./LayerManager";
 import { localFontManager } from "./LocalFontManager";
-import { buildSkinIni, SkinMetadata } from "./SkinIniBuilder";
+import { getImage } from "./imageCache";
+import { buildSkinIni, ExportLayer, SkinMetadata } from "./SkinIniBuilder";
 
 // Characters Windows doesn't allow in folder names.
 const INVALID_NAME_CHARS = /[<>:"/\\|?*]/g;
 
 export const skinFolderName = (name: string) =>
   name.trim().replace(INVALID_NAME_CHARS, "_") || "rmEditorSkin";
+
+/** Image layers whose picture no longer has its own proportions. */
+const isStretched = ({ meter, imageSrc }: ExportLayer) => {
+  const image = getImage(imageSrc);
+  if (meter.type !== "image" || !image) return false;
+  // Allow for sizes rounded to whole pixels.
+  const h = (meter.w * image.naturalHeight) / image.naturalWidth;
+  const w = (meter.h * image.naturalWidth) / image.naturalHeight;
+  return Math.abs(h - meter.h) > 1 && Math.abs(w - meter.w) > 1;
+};
 
 /** Export the skin the way the user chose. Throws on I/O errors. */
 export const exportSkin = (
@@ -27,10 +38,11 @@ export const exportSkin = (
       const fonts = localFontManager.getCachedFonts();
       const skin = buildSkinIni(
         layerManager.getLayers(),
-        layerManager.getSkinBackground(),
+        layerManager.skin,
         fonts,
         metadata,
         allowScrollResize,
+        isStretched,
       );
       return { ...skin, fonts };
     },

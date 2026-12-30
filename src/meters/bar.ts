@@ -1,12 +1,12 @@
 // The bar layer's own data, shaped like Rainmeter's Bar meter, and how to draw
-// it. Pure: no Fabric or DOM, so it can be unit-tested. BarObject.ts puts it on
-// the canvas, SkinIniBuilder exports it, ProjectSerializer saves it.
+// it. SkinIniBuilder exports it, ProjectSerializer saves it.
+import { cssColor } from "./color";
 
 export type BarOrientation = "horizontal" | "vertical";
 
 export interface BarMeter {
   type: "bar";
-  /** Top-left corner on the canvas (the export makes it relative to the skin). */
+  /** Top-left corner, relative to the skin. */
   x: number;
   y: number;
   w: number;
@@ -28,8 +28,8 @@ export const BAR_PREVIEW_VALUE = 0.75;
 
 export const newBar = (x: number, y: number): BarMeter => ({
   type: "bar",
-  x,
-  y,
+  x: Math.round(x),
+  y: Math.round(y),
   w: 200,
   h: 50,
   orientation: "horizontal",
@@ -54,10 +54,7 @@ export function barFill(
   return { x: 0, y: bar.flip ? 0 : bar.h - h, w: bar.w, h };
 }
 
-type BarContext = Pick<
-  CanvasRenderingContext2D,
-  "fillStyle" | "globalAlpha" | "fillRect"
->;
+type BarContext = Pick<CanvasRenderingContext2D, "fillStyle" | "fillRect">;
 
 /** Draw the bar with its top-left corner at the context's origin. */
 export function drawBar(
@@ -65,65 +62,9 @@ export function drawBar(
   bar: BarMeter,
   value = BAR_PREVIEW_VALUE,
 ) {
-  const alpha = ctx.globalAlpha;
-  ctx.globalAlpha = alpha * bar.solidOpacity;
-  ctx.fillStyle = bar.solidColor;
+  ctx.fillStyle = cssColor(bar.solidColor, bar.solidOpacity);
   ctx.fillRect(0, 0, bar.w, bar.h);
   const fill = barFill(bar, value);
-  ctx.globalAlpha = alpha * bar.barOpacity;
-  ctx.fillStyle = bar.barColor;
+  ctx.fillStyle = cssColor(bar.barColor, bar.barOpacity);
   ctx.fillRect(fill.x, fill.y, fill.w, fill.h);
-  ctx.globalAlpha = alpha;
-}
-
-export function isBarMeter(value: unknown): value is BarMeter {
-  if (typeof value !== "object" || value === null) return false;
-  const v = value as Record<string, unknown>;
-  return (
-    v.type === "bar" &&
-    ["x", "y", "w", "h", "barOpacity", "solidOpacity"].every((k) =>
-      Number.isFinite(v[k]),
-    ) &&
-    (v.orientation === "horizontal" || v.orientation === "vertical") &&
-    typeof v.flip === "boolean" &&
-    typeof v.barColor === "string" &&
-    typeof v.solidColor === "string"
-  );
-}
-
-/**
- * Bar from project format 1, which stored a Fabric group of two rectangles:
- * [background, foreground]. Resizing scaled the group. Null if it isn't one.
- */
-export function barFromFabricGroup(
-  group: Record<string, unknown>,
-): BarMeter | null {
-  const [solid, bar] = Array.isArray(group.objects)
-    ? (group.objects as Record<string, unknown>[])
-    : [];
-  if (!solid || !bar) return null;
-  const n = (v: unknown, fallback: number) =>
-    typeof v === "number" ? v : fallback;
-  const size = (side: "width" | "height", scale: "scaleX" | "scaleY") => {
-    const by = n(group[scale], 1);
-    const total = n(group[side], 0);
-    const inner = n(solid[side], total);
-    // Fabric counted an invisible 1px stroke: a 200px bar was a 201px group.
-    return by === 1 && total === inner + 1 ? inner : total * by;
-  };
-  const w = size("width", "scaleX");
-  const h = size("height", "scaleY");
-  const color = (v: unknown) => (typeof v === "string" ? v : "#000000");
-  return {
-    ...newBar(
-      n(group.left, 0) - (group.originX === "center" ? w / 2 : 0),
-      n(group.top, 0) - (group.originY === "center" ? h / 2 : 0),
-    ),
-    w,
-    h,
-    barColor: color(bar.fill),
-    barOpacity: n(bar.opacity, 1),
-    solidColor: color(solid.fill),
-    solidOpacity: n(solid.opacity, 1),
-  };
 }

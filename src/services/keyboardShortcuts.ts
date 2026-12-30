@@ -1,6 +1,5 @@
 // Editor-wide keyboard shortcuts (tools, delete, nudge, undo, save/open). Called
 // from the window keydown listener in CanvasRenderer.
-import type { IText } from "fabric";
 import { layerManager } from "./LayerManager";
 import { openProjectAction, saveProjectAction } from "./projectActions";
 import { redo, undo } from "./undoRedo";
@@ -26,16 +25,11 @@ const KEY_TO_TOOL = Object.fromEntries(
 // where keys must keep their normal meaning.
 export function isTypingTarget(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null;
-  if (
+  return Boolean(
     el &&
     (el.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))
-  ) {
-    return true;
-  }
-  const active = layerManager.getCanvas()?.getActiveObject() as
-    Partial<IText> | undefined;
-  return Boolean(active?.isEditing);
+      ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)),
+  );
 }
 
 // Handles the shortcut if `e` is one. Returns true when it was handled.
@@ -68,7 +62,6 @@ export function handleEditorShortcut(e: KeyboardEvent): boolean {
     }
   }
 
-  const canvas = layerManager.getCanvas();
   const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
 
   if (e.key === "Delete" || e.key === "Backspace") {
@@ -95,8 +88,7 @@ export function handleEditorShortcut(e: KeyboardEvent): boolean {
     if (layerManager.activeTool !== "select") {
       layerManager.setActiveTool("select");
     } else {
-      canvas?.discardActiveObject();
-      canvas?.renderAll();
+      layerManager.select([]);
     }
     return true;
   }

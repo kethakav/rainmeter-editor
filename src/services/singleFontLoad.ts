@@ -1,5 +1,3 @@
-import { layerManager } from "@/services/LayerManager";
-import { IText } from "fabric";
 import { platform } from "@/platform";
 import { localFontManager } from "./LocalFontManager";
 
@@ -15,7 +13,11 @@ export const defaultTextFont = async () => {
   );
 };
 
+/** Fonts already added to the page. */
+const loadedFonts = new Set<string>();
+
 export const SingleFontLoad = async (fontName: string) => {
+  if (loadedFonts.has(fontName)) return;
   const customFonts = await localFontManager.scanLocalFonts();
   const fontToLoad = customFonts.find((font) => font.name === fontName);
 
@@ -31,15 +33,7 @@ export const SingleFontLoad = async (fontName: string) => {
     );
     document.fonts.add(await fontFace.load());
 
-    const canvas = layerManager.getCanvas();
-    if (canvas) {
-      canvas.getObjects().forEach((obj) => {
-        const txt = obj as IText;
-        if (obj.type === "text" && txt.fontFamily === fontToLoad.name) {
-          canvas.requestRenderAll();
-        }
-      });
-    }
+    loadedFonts.add(fontName);
   } catch (error) {
     console.error(`Error loading font ${fontToLoad.name}:`, error);
   }

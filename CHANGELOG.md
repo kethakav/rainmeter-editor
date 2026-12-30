@@ -14,9 +14,16 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
-- [bar] Bars have their own Rainmeter-shaped data (`src/meters/bar.ts`) and our own drawing inside a Fabric object (`BarObject.ts`), instead of a group of two Fabric rectangles. New bars export 200 x 50 instead of 201 x 51, and positions and sizes export as whole numbers
+- [canvas] Fabric.js is gone: our own canvas (`src/canvas/Stage.ts`) and layer data shaped like Rainmeter's meters (`src/meters`). Checked: canvas and exported skin match for every layer type
+- [canvas] Images and bars have resize handles, images and text can be turned by hand, rotators have a draggable pivot; dragging snaps to the skin and other layers (Alt: off); two fingers zoom and pan on touch screens
+- [canvas] X/Y in every panel is the top-left corner relative to the skin, like in the exported file (it was relative to the canvas, and the center for images and shapes). The skin can no longer be dragged; pan the view instead
+- [rotator] The needle turns around its pivot point in the editor and lands there in the export; scroll-to-resize also resizes the needle (`TransformationMatrix`)
+- [image] Stretched and turned images export undistorted; images and rotators export with smooth edges (`AntiAlias=1`)
+- [text] Text height follows each font's own measurements; line breaks export as `#CRLF#`
+- [export] Meter positions and sizes are whole numbers; the skin's size is no longer 1px too big
 - [bar] Fill Direction: left to right, right to left, bottom to top, top to bottom (`BarOrientation`, `Flip`)
-- [layers] Project format 2: bar layers are saved as `meter` instead of Fabric data. Format 1 files still open and export the same bars
+- [layers] Project format 3: our own layer data instead of Fabric's. Formats 1 and 2 still open. A project with a missing image opens with an outline in its place
+- [deps] Remove fabric
 - [build] Browser version: `npm run build:web` makes a static site in `dist-web/`; `src/platform` holds everything that differs between the Windows app and the browser, ESLint keeps Tauri imports inside `src/platform/tauri`. `npm run dev` now runs the real browser version; the Tauri mock is gone (`docs/browser-version.md`)
 - [export] Browser: download the skin as `.zip` or as a `.rmskin` installer (`skinPackage.ts`). The Windows export writes the same files as before
 - [layers] Projects can hold their images in an optional `images` field (written by the browser version); the Windows app writes them to its data folder on open. Opening a project says which of its fonts are missing

@@ -105,4 +105,4 @@ MIT License (see [LICENSE](LICENSE))
 
 ## Acknowledgements
 
-- Built with [Tauri](https://tauri.app/), [React](https://react.dev/), [Fabric.js](http://fabricjs.com/), [Radix UI](https://www.radix-ui.com/), and [Tailwind CSS](https://tailwindcss.com/).
+- Built with [Tauri](https://tauri.app/), [React](https://react.dev/), [Radix UI](https://www.radix-ui.com/), and [Tailwind CSS](https://tailwindcss.com/).

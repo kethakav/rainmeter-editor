@@ -5,13 +5,14 @@
 // committed file in __snapshots__/. When an export change is intentional, run
 // `npm test -- -u` and review the .ini diffs before committing.
 import { describe, expect, it } from "vitest";
-import {
-  buildSkinIni,
-  ExportFont,
-  ExportLayer,
-  SkinBackgroundBounds,
-} from "./SkinIniBuilder";
+import { buildSkinIni, ExportFont, ExportLayer } from "./SkinIniBuilder";
+import type { Meter } from "@/meters";
 import { newBar } from "@/meters/bar";
+import { newImage } from "@/meters/image";
+import { newRotator } from "@/meters/rotator";
+import { newShape, ShapeMeter } from "@/meters/shape";
+import { newText, TextMeter } from "@/meters/text";
+import type { ShapeSubType } from "@/types/layers";
 import { BAR_MEASURES, ROTATOR_MEASURES, TEXT_MEASURES } from "./measures";
 
 const metadata = {
@@ -21,13 +22,7 @@ const metadata = {
   description: "Snapshot fixture",
 };
 
-// Skin background at (400, 200), 400x300: same defaults as LayerManager.
-const background: SkinBackgroundBounds = {
-  left: 400,
-  top: 200,
-  width: 400,
-  height: 300,
-};
+const skin = { width: 400, height: 300 };
 
 const fonts: ExportFont[] = [
   {
@@ -41,120 +36,80 @@ const fonts: ExportFont[] = [
 
 const snap = (name: string) => `./__snapshots__/${name}.ini`;
 
-function textLayer(
+const layer = (
+  name: string,
+  meter: Meter,
+  measure = "",
+  imageSrc = "",
+): ExportLayer => ({ name, meter, measure, imageSrc });
+
+const textLayer = (
   name: string,
   measure: string,
-  overrides: Record<string, unknown> = {},
-): ExportLayer {
-  return {
+  overrides: Partial<TextMeter> = {},
+) =>
+  layer(
     name,
-    type: "text",
+    { ...newText(50, 50, "Hello", "Arial"), color: "#ff8000", ...overrides },
     measure,
-    imageSrc: "",
-    properties: [],
-    fabricObject: {
-      left: 450,
-      top: 250,
-      angle: 0,
-      fill: "#ff8000",
-      opacity: 1,
-      fontSize: 24,
-      fontFamily: "Arial",
-      text: "Hello",
-      ...overrides,
-    },
-  };
-}
+  );
 
-function rotatorLayer(name: string, measure: string): ExportLayer {
-  return {
+const HAND = "C:/images/hand.png";
+const handSize = { width: 20, height: 100 };
+
+const rotatorLayer = (name: string, measure: string) =>
+  layer(
     name,
-    type: "rotator",
-    measure,
-    imageSrc: "C:/images/hand.png",
-    properties: [
-      { property: "offsetX", value: "0" },
-      { property: "offsetY", value: "-10" },
-      { property: "startAngle", value: "0" },
-      { property: "rotationAngle", value: "360" },
-    ],
-    fabricObject: {
-      left: 600,
-      top: 350,
-      width: 20,
-      height: 100,
-      scaleX: 1,
-      scaleY: 1,
-      angle: 0,
+    {
+      ...newRotator({ x: 200, y: 150 }, handSize),
+      offsetY: -10,
+      rotationAngle: 360,
     },
-  };
-}
+    measure,
+    HAND,
+  );
 
-function barLayer(
+const barLayer = (
   name: string,
   measure: string,
   overrides: Partial<ReturnType<typeof newBar>> = {},
-): ExportLayer {
-  return {
+) =>
+  layer(
     name,
-    type: "bar",
+    {
+      ...newBar(20, 200),
+      w: 300,
+      h: 10,
+      solidColor: "#333333",
+      barColor: "#00ff00",
+      barOpacity: 0.5,
+      ...overrides,
+    },
     measure,
-    imageSrc: "",
-    properties: [],
-    fabricObject: {
-      meter: {
-        ...newBar(420, 400),
-        w: 300,
-        h: 10,
-        solidColor: "#333333",
-        barColor: "#00ff00",
-        barOpacity: 0.5,
-        ...overrides,
-      },
-    },
-  };
-}
+  );
 
-function shapeLayer(
+const shapeLayer = (
   name: string,
-  shapeType: string,
-  overrides: Record<string, unknown> = {},
-): ExportLayer {
-  const obj = {
-    left: 500,
-    top: 300,
-    width: 80,
-    height: 40,
-    scaleX: 1,
-    scaleY: 1,
-    angle: 0,
-    fill: "#0000ff",
-    stroke: "#000000",
+  shape: ShapeSubType,
+  overrides: Partial<ShapeMeter> = {},
+) =>
+  layer(name, {
+    ...newShape(shape, { x: 100, y: 100 }),
+    x: 60,
+    y: 80,
+    w: 80,
+    h: 40,
+    fillColor: "#0000ff",
+    strokeColor: "#000000",
     strokeWidth: 0,
-    opacity: 1,
-    rx: 0,
-    ry: 0,
     ...overrides,
-  };
-  return {
-    name,
-    type: "shape",
-    measure: "",
-    imageSrc: "",
-    properties: [{ property: "shapeType", value: shapeType }],
-    // Shapes use originX/Y "center", so left/top is the center point.
-    fabricObject: {
-      ...obj,
-      getCenterPoint: () => ({ x: obj.left, y: obj.top }),
-    },
-  };
-}
+  });
 
 describe("buildSkinIni", () => {
   it("exports an empty skin", async () => {
     const { ini, fontsToCopy, imagesToCopy } = buildSkinIni(
       [],
-      background,
+      skin,
       [],
       metadata,
       false,
@@ -165,7 +120,7 @@ describe("buildSkinIni", () => {
   });
 
   it("adds mouse-scroll resize actions when enabled", async () => {
-    const { ini } = buildSkinIni([], background, [], metadata, true);
+    const { ini } = buildSkinIni([], skin, [], metadata, true);
     await expect(ini).toMatchFileSnapshot(snap("scroll-resize"));
   });
 
@@ -173,17 +128,17 @@ describe("buildSkinIni", () => {
     const { ini, fontsToCopy } = buildSkinIni(
       [
         textLayer("LocalFont", "custom-text", {
-          fontFamily: "Nestor Bold",
+          font: "Nestor Bold",
           text: "Bold local font",
         }),
         textLayer("ItalicFallback", "custom-text", {
-          fontFamily: "Segoe UI Italic",
+          font: "Segoe UI Italic",
           angle: 90,
-          fill: "#123456",
+          color: "#123456",
           opacity: 0.5,
         }),
       ],
-      background,
+      skin,
       fonts,
       metadata,
       false,
@@ -192,18 +147,18 @@ describe("buildSkinIni", () => {
     await expect(ini).toMatchFileSnapshot(snap("text-custom"));
   });
 
-  it("exports the default black text color as 0,0,0", () => {
-    const layer = textLayer("Text1", "custom-text", { fill: "black" });
-    const { ini } = buildSkinIni([layer], null, [], metadata, false);
-    expect(ini).toContain("FontColor=0,0,0,255");
+  it("keeps line breaks out of the INI's own lines", () => {
+    const text = textLayer("Text1", "custom-text", { text: "one\ntwo" });
+    const { ini } = buildSkinIni([text], skin, [], metadata, false);
+    expect(ini).toContain("\nText=one#CRLF#two\n");
   });
 
   it("exports every text measure", async () => {
     const measures = TEXT_MEASURES.map((m) => m.id);
     const layers = measures.map((m, i) =>
-      textLayer(`Text${i}`, m, { top: 210 + i * 5 }),
+      textLayer(`Text${i}`, m, { y: 10 + i * 5 }),
     );
-    const { ini } = buildSkinIni(layers, background, fonts, metadata, false);
+    const { ini } = buildSkinIni(layers, skin, fonts, metadata, false);
     // Every layer gets a meter section.
     for (let i = 0; i < measures.length; i++) {
       expect(ini).toContain(`[Text${i}]\nMeter=String`);
@@ -212,25 +167,16 @@ describe("buildSkinIni", () => {
   });
 
   it("exports a rotated image and de-duplicates image copies", async () => {
-    const image = (name: string, angle: number): ExportLayer => ({
-      name,
-      type: "image",
-      measure: "",
-      imageSrc: "C:/images/logo.png",
-      properties: [],
-      fabricObject: {
-        left: 600,
-        top: 350,
-        width: 100,
-        height: 50,
-        scaleX: 2,
-        scaleY: 2,
-        angle,
-      },
-    });
+    const image = (name: string, angle: number) =>
+      layer(
+        name,
+        { ...newImage({ x: 200, y: 150 }, { width: 200, height: 100 }), angle },
+        "",
+        "C:/images/logo.png",
+      );
     const { ini, imagesToCopy } = buildSkinIni(
       [image("Logo", 0), image("LogoRotated", 45)],
-      background,
+      skin,
       [],
       metadata,
       false,
@@ -239,12 +185,63 @@ describe("buildSkinIni", () => {
     await expect(ini).toMatchFileSnapshot(snap("image"));
   });
 
+  it("turns stretched images with a matrix", () => {
+    const image = layer(
+      "Wide",
+      {
+        ...newImage({ x: 200, y: 150 }, { width: 300, height: 50 }),
+        angle: 90,
+      },
+      "",
+      "C:/images/logo.png",
+    );
+    const { ini } = buildSkinIni(
+      [image],
+      skin,
+      [],
+      metadata,
+      false,
+      () => true,
+    );
+    expect(ini).not.toContain("ImageRotate");
+    expect(ini).toContain("W=(300 * #Scale#)\nH=(50 * #Scale#)");
+    // A quarter turn around (200, 150): (x, y) goes to (350 - y, x - 50).
+    expect(ini).toContain(
+      "TransformationMatrix=0; 1; -1; 0; (350 * #Scale#); (-50 * #Scale#)",
+    );
+  });
+
+  it("puts the middle of a rotator on its turning point", () => {
+    const { ini } = buildSkinIni(
+      [
+        layer(
+          "Hand",
+          {
+            ...newRotator({ x: 200, y: 150 }, handSize),
+            offsetY: 40,
+            startAngle: 180,
+          },
+          "rotator-time-second",
+          HAND,
+        ),
+      ],
+      skin,
+      [],
+      metadata,
+      false,
+    );
+    // Turning point (200, 190); 90px down in the 20 x 100 picture.
+    expect(ini).toContain("W=20\nH=100\nX=190\nY=140\n");
+    expect(ini).toContain("OffsetX=10\nOffsetY=90\n");
+    expect(ini).toContain(`StartAngle=${Math.PI}\n`);
+  });
+
   it("exports every rotator measure", async () => {
     const measures = ROTATOR_MEASURES.map((m) => m.id);
     const layers = measures.map((m, i) => rotatorLayer(`Rotator${i}`, m));
     const { ini, imagesToCopy } = buildSkinIni(
       layers,
-      background,
+      skin,
       [],
       metadata,
       false,
@@ -259,7 +256,7 @@ describe("buildSkinIni", () => {
   it("exports bar measures", async () => {
     const { ini } = buildSkinIni(
       [barLayer("CpuBar", "bar-cpu"), barLayer("DiskBar", "bar-disk")],
-      background,
+      skin,
       [],
       metadata,
       false,
@@ -273,11 +270,11 @@ describe("buildSkinIni", () => {
         barLayer("Tall", "bar-cpu", {
           orientation: "vertical",
           flip: true,
-          x: 420.6,
+          x: 20.6,
           w: 10.4,
         }),
       ],
-      background,
+      skin,
       [],
       metadata,
       false,
@@ -290,17 +287,21 @@ describe("buildSkinIni", () => {
   it("exports every shape type", async () => {
     const { ini } = buildSkinIni(
       [
-        shapeLayer("Rect", "rect", { rx: 6, ry: 6 }),
+        shapeLayer("Rect", "rect", { radius: 6 }),
         shapeLayer("RectStroked", "rect", {
           strokeWidth: 2,
-          stroke: "rgba(255,0,0,0.5)",
+          strokeColor: "#ff0000",
+          strokeOpacity: 0.5,
           angle: 30,
         }),
-        shapeLayer("Circle", "circle", { width: 50, height: 50 }),
-        shapeLayer("Triangle", "triangle", { fill: "rgba(0,128,0,0.25)" }),
-        shapeLayer("Line", "line", { strokeWidth: 3, height: 0 }),
+        shapeLayer("Circle", "circle", { x: 75, y: 75, w: 50, h: 50 }),
+        shapeLayer("Triangle", "triangle", {
+          fillColor: "#008000",
+          fillOpacity: 0.25,
+        }),
+        shapeLayer("Line", "line", { y: 100, h: 0, strokeWidth: 3 }),
       ],
-      background,
+      skin,
       [],
       metadata,
       false,
@@ -318,7 +319,7 @@ describe("buildSkinIni", () => {
   it("skips layers with an unknown measure", () => {
     const { ini } = buildSkinIni(
       [textLayer("Unknown", "does-not-exist")],
-      background,
+      skin,
       [],
       metadata,
       false,

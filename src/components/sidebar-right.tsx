@@ -17,7 +17,8 @@ import { Button } from "./ui/button";
 import { Bug, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FaDiscord, FaReddit } from "react-icons/fa";
-import { useLayerContext } from "@/context/LayerContext";
+import { useEditor, useSelectedLayer } from "@/hooks/use-editor";
+import { layerManager } from "@/services/LayerManager";
 import ExportModal from "./ExportModal";
 import SkinProperties from "./PropertiesSidebar/SkinProperties";
 import TextLayerProperties from "./PropertiesSidebar/TextProperties";
@@ -31,8 +32,8 @@ import UndoRedoButtons from "./UndoRedoButtons";
 export function SidebarRight({
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
-  const { selectedLayer } = useLayerContext();
-  const selectedLayerId = selectedLayer?.id;
+  const selectedType = useSelectedLayer()?.type;
+  const selectedCount = useEditor(() => layerManager.selectedIds.length);
 
   useEffect(() => {
     void platform.checkForUpdates();
@@ -106,22 +107,18 @@ export function SidebarRight({
       </SidebarHeader>
       <SidebarContent>
         {/* <DatePicker /> */}
-        {!selectedLayerId && <SkinProperties />}
-        {selectedLayerId && selectedLayer.type === "text" && (
-          <TextLayerProperties />
+        {selectedCount === 0 && <SkinProperties />}
+        {selectedCount > 1 && (
+          <p className="p-4 text-sm text-muted-foreground">
+            {selectedCount} layers selected. Drag or use the arrow keys to move
+            them, Delete to remove them.
+          </p>
         )}
-        {selectedLayerId && selectedLayer.type === "image" && (
-          <ImageLayerProperties />
-        )}
-        {selectedLayerId && selectedLayer.type === "rotator" && (
-          <RotatorLayerProperties />
-        )}
-        {selectedLayerId && selectedLayer.type === "bar" && (
-          <BarLayerProperties />
-        )}
-        {selectedLayerId && selectedLayer.type === "shape" && (
-          <ShapeLayerProperties />
-        )}
+        {selectedType === "text" && <TextLayerProperties />}
+        {selectedType === "image" && <ImageLayerProperties />}
+        {selectedType === "rotator" && <RotatorLayerProperties />}
+        {selectedType === "bar" && <BarLayerProperties />}
+        {selectedType === "shape" && <ShapeLayerProperties />}
       </SidebarContent>
       <SidebarSeparator />
       <SidebarFooter className="h-fit flex flex-row justify-end border-b border-sidebar-border">

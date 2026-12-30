@@ -2,7 +2,7 @@
 
 A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place layers on a canvas and export a Rainmeter skin folder (`.ini` + `@Resources/Fonts` + `@Resources/Images`). Runs as a Windows app (Tauri) and in a browser (static files, `docs/browser-version.md`).
 
-**Stack:** Tauri 2 (Rust backend) · React 18 + TypeScript · Vite · Tailwind + shadcn/ui (`src/components/ui`) · Fabric.js v7 for the canvas.
+**Stack:** Tauri 2 (Rust backend) · React 18 + TypeScript · Vite · Tailwind + shadcn/ui (`src/components/ui`) · the canvas is our own Canvas 2D code (no drawing library).
 
 ## Commands
 
@@ -20,18 +20,19 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 ## Architecture
 
 - `src/platform/` — everything that depends on where the editor runs: dialogs, files, images, fonts, autosave, updates. `types.ts` is the interface, `tauri/` and `browser/` implement it, `index.ts` picks one at startup (`import { platform } from "@/platform"`; read it inside functions, it's unset at module load). Only `src/platform/tauri` may import `@tauri-apps/*` (ESLint enforces it). A new native feature needs both implementations, or an optional member.
-- `src/services/LayerManager.ts` — **source of truth**. Singleton (`LayerManager.getInstance()`) holding the Fabric canvas, the `layers: LayerConfig[]` list, the active tool and layer counters. React subscribes via `subscribeToLayerChanges` / `subscribeToToolChanges`. Mutate layers through its methods so listeners fire.
-- `src/context/*` — thin React contexts (selected layer, tool, canvas). Layer types (`LayerConfig`, `LayerType`, ...) live in `src/types/layers.ts`.
-- `src/services/CanvasManager.ts` — second singleton holding the same canvas; used by `CanvasRenderer` and `mode-toggle`.
-- `src/components/CanvasRenderer.tsx` — creates the Fabric canvas and wires events.
-- `src/components/sidebar-left.tsx` / `LayersSidebar.tsx` — layer list (drag-reorder with `@dnd-kit`).
+- `src/services/LayerManager.ts` — **source of truth**, plain data: `layers: LayerConfig[]`, `skin`, `selectedIds`, the active tool. Change things only through its methods (`updateMeter`, `updateSkin`, `select`, ...): they replace objects instead of modifying them and notify listeners. `subscribe` fires on any visible change, `subscribeToLayerChanges` only when the list changes.
+- `src/meters/` — each layer type's data (`layer.meter`), shaped like Rainmeter's meters, and how to draw it. Pure. `frame.ts` is where a meter is (box, angle, turning point); `index.ts` has `drawMeter`, `meterFrame` and `readMeter` (checks saved data); `fromFabric.ts` converts old project files.
+- `src/canvas/Stage.ts` — the canvas: draws the skin, layers and selection, and handles pointer input (select, drag, resize, turn, snap, pan, zoom, pinch, in-place text editing). `handles.ts` is its math, pure and tested. No React, no library.
+- `src/components/CanvasRenderer.tsx` — puts the Stage on the page and wires keyboard and file drops.
+- `src/hooks/use-editor.ts` — React's view of LayerManager: `useEditor`, `useSelectedLayer`, `useSelectedMeter(type)` for panels.
+- `src/services/imageCache.ts` — loaded pictures by `imageSrc`. Layer types (`LayerConfig`, `LayerType`, ...) live in `src/types/layers.ts`.
+- `src/components/sidebar-left.tsx` — layer list (drag-reorder with `@dnd-kit`).
 - `src/components/sidebar-right.tsx` — picks the panel in `src/components/PropertiesSidebar/*Properties.tsx` by layer type.
 - `src/services/SkinIniBuilder.ts` — `buildSkinIni()`: **pure** INI generation (no Tauri/fs), via the `RainmeterSkinExporter` class. Looks up `layer.measure` IDs (e.g. `"date-yyyy-mm-dd"`) in `measures.ts`. Returns the INI plus the fonts/images to copy.
-- `src/meters/` — layer types that have moved to our own data and drawing (so far: bars). `bar.ts` is pure (data, drawing, format 1 conversion), `BarObject.ts` hosts it in Fabric. New bar options go in `BarMeter`; move the other types the same way (`docs/canvas-research.md`, Plan).
 - `src/services/measures.ts` — **measure tables** (`TEXT_MEASURES`, `ROTATOR_MEASURES`, `BAR_MEASURES`): ID, dropdown label, category and the exported `[Measure]` sections. Both the properties panels and the exporter read them.
 - `src/services/ExportToINI.ts` — builds the skin and hands it to `platform.exportSkin`: a folder on Windows, a `.zip`/`.rmskin` download in the browser (`src/platform/browser/skinPackage.ts`, pure). Keep Tauri imports out of SkinIniBuilder so it stays testable.
 - `src/services/*Font*`, `fontMetadata.ts` — font list, loading and name reading (fontname). In the browser the built-in list is made at build time in `vite.config.ts`.
-- `src/services/ProjectSerializer.ts` — **pure** project (`.rmproj`) format: `serializeProject()` (state → versioned JSON), `parseProject()` (validate), `restoreProject()` (JSON → objects via an injected reviver). Same split as SkinIniBuilder: no Tauri imports.
+- `src/services/ProjectSerializer.ts` — **pure** project (`.rmproj`) format: `serializeProject()` (state → versioned JSON), `parseProject()` (check, and convert older versions). Same split as SkinIniBuilder: no Tauri imports.
 - `src/services/ProjectIO.ts` — save/open/new; `autosave.ts` restores the last project where `platform.autosave` exists (browser); `projectActions.ts` wraps them with toasts for the sidebar buttons and Ctrl+S / Ctrl+O.
 - `LayerManager.getProjectSnapshot()` / `loadProject()` / `hasUnsavedChanges()` — editor state ↔ project; `platform.installCloseGuard` asks before closing with unsaved changes.
 - `src/platform/tauri/checkForAppUpdates.ts` — auto-update via the Tauri updater plugin.
@@ -41,28 +42,34 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 
 `text`, `shape` (rect/circle/triangle/line), `image`, `rotator`, `bar` (`LayerType` enum in `src/types/layers.ts`).
 
+### Adding an option to a layer type
+
+1. Add the field and its default to the type in `src/meters/*.ts`, and draw it there. Old files get the default.
+2. Export it in `SkinIniBuilder.ts` and add it to the panel.
+3. Follow Rainmeter's manual (`docs.rainmeter.net`), not its source code: that is GPL, this repo is MIT.
+
 ### Adding a new measure
 
 1. Add an entry to the right table in `src/services/measures.ts` (ID, label, category, sections; text measures also set the meter `text`). This adds it to the panel dropdown and the export.
-2. If the layer shows sample text on the canvas, handle the ID in `LayerManager.ts` (text preview).
+2. If the layer shows sample text on the canvas, add the ID to `src/services/sampleText.ts`.
 3. Run `npm test -- -u`: the tests export every table entry, so a new snapshot section appears. Review the `.ini` diff.
 4. A new category (e.g. RAM) also needs its `SelectItem` in the panel's category dropdown.
 
 ## Export snapshot tests
 
-`src/services/SkinIniBuilder.test.ts` feeds stub layers (plain objects with only the Fabric fields the exporter reads) to `buildSkinIni` and compares against `src/services/__snapshots__/*.ini`. A failing snapshot means exported skins changed: if intended, update with `npm test -- -u` and review the `.ini` diff; if not, it's a regression.
+`src/services/SkinIniBuilder.test.ts` feeds layers to `buildSkinIni` and compares against `src/services/__snapshots__/*.ini`. A failing snapshot means exported skins changed: if intended, update with `npm test -- -u` and review the `.ini` diff; if not, it's a regression.
 
 ## Project files (`.rmproj`)
 
 - The format is documented in `docs/project-format.md`. Saved files must keep opening in later versions: read its "Changing the format" section before changing what `serializeProject()` writes or `parseProject()` accepts.
 - `src/services/__fixtures__/project-v1.rmproj` and `project-v2.rmproj` are saved files of each format; never edit them to make a test pass. A failing fixture test means old projects would break.
-- The snapshot is also meant for undo/redo: new editor state that should survive a save (a new layer field, a new Fabric property LayerManager sets) goes into the serializer too (`EXTRA_FABRIC_PROPS` for Fabric properties).
+- The same snapshot backs undo/redo and autosave: new editor state that should survive a save goes into the serializer too (fields of a `meter` are included automatically).
 
 ## Rainmeter export conventions
 
-- Coordinates are relative to the skin background group and written as `(x * #Scale#)`.
-- Fabric angles are degrees; Rainmeter `Angle` is radians.
-- Colors are `R,G,B,A` (see `hexToRgb`, which folds in opacity).
+- Coordinates are relative to the skin and written as `(x * #Scale#)`, rounded: Rainmeter cuts fractions off X, Y, W and H. Rotators are the exception (see `docs/decisions.md`).
+- Editor angles are degrees; Rainmeter `Angle` is radians.
+- Colors are `R,G,B,A` (`rainmeterColor` in `src/meters/color.ts`).
 
 ## Releases (owner does this; don't tag or push without asking)
 

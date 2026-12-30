@@ -38,13 +38,7 @@ const Toolbar: React.FC = () => {
       setSelectedTool(layerManager.activeTool);
     };
 
-    // Subscribe to tool changes
-    layerManager.subscribeToToolChanges(handleToolChange);
-
-    // Clean up the subscription when the component unmounts
-    return () => {
-      layerManager.unsubscribeFromToolChanges(handleToolChange);
-    };
+    return layerManager.subscribeToToolChanges(handleToolChange);
   }, []);
 
   const handleSelectTool = () => {
