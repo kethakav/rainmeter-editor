@@ -1,7 +1,14 @@
 // The math of selection handles: where they are and what dragging them does to
 // a meter. Pure, so it can be unit-tested.
 import type { Meter } from "@/meters";
-import { boxCenter, Frame, framePoint, Point, rotate } from "@/meters/frame";
+import {
+  boxCenter,
+  Frame,
+  framePoint,
+  Point,
+  rotate,
+  turnAroundMiddle,
+} from "@/meters/frame";
 import { movePivot, pivot } from "@/meters/rotator";
 
 export type Handle =
@@ -101,19 +108,26 @@ export function resize<M extends Exclude<Meter, { type: "text" | "rotator" }>>(
   };
 }
 
-/** Whole degrees; `step` (e.g. 15) snaps to its multiples. */
+/**
+ * Turn around the middle of the frame, following the pointer. Whole degrees;
+ * `step` (e.g. 15) snaps to its multiples.
+ */
 export function turn(
   frame: Frame,
   from: Point,
   to: Point,
   step = 1,
-): { angle: number } {
-  const { anchor } = frame;
+): Point & { angle: number } {
+  const middle = framePoint(frame, 0.5, 0.5);
   const direction = (p: Point) =>
-    (Math.atan2(p.y - anchor.y, p.x - anchor.x) * 180) / Math.PI;
+    (Math.atan2(p.y - middle.y, p.x - middle.x) * 180) / Math.PI;
   const angle = frame.angle + direction(to) - direction(from);
   const snapped = Math.round(angle / step) * step;
-  return { angle: ((snapped % 360) + 360) % 360 };
+  const next = turnAroundMiddle(frame, ((snapped % 360) + 360) % 360);
+  // Dragging gives whole pixels, but doesn't touch positions that stay.
+  const whole = (to: number, from: number) =>
+    to === from ? to : Math.round(to);
+  return { ...next, x: whole(next.x, frame.x), y: whole(next.y, frame.y) };
 }
 
 export { movePivot };

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { newBar } from "@/meters/bar";
-import { centeredFrame, contains, framePoint, rotate } from "@/meters/frame";
+import {
+  centeredFrame,
+  contains,
+  Frame,
+  framePoint,
+  rotate,
+  turnAroundMiddle,
+} from "@/meters/frame";
 import { newImage } from "@/meters/image";
 import { movePivot, newRotator, pivot, rotatorFrame } from "@/meters/rotator";
 import { newShape } from "@/meters/shape";
@@ -76,11 +83,40 @@ describe("resize", () => {
 
 describe("turn", () => {
   const frame = centeredFrame(rect); // Around (90, 70).
-  it("follows the pointer around the anchor", () => {
+  it("follows the pointer around the middle", () => {
     const from = { x: 90, y: 0 };
-    expect(turn(frame, from, { x: 160, y: 70 })).toEqual({ angle: 90 });
-    expect(turn(frame, from, { x: 20, y: 70 })).toEqual({ angle: 270 });
-    expect(turn(frame, from, { x: 158, y: 66 }, 15)).toEqual({ angle: 90 });
+    expect(turn(frame, from, { x: 160, y: 70 })).toEqual({
+      x: rect.x,
+      y: rect.y,
+      angle: 90,
+    });
+    expect(turn(frame, from, { x: 20, y: 70 })).toMatchObject({ angle: 270 });
+    expect(turn(frame, from, { x: 158, y: 66 }, 15)).toMatchObject({
+      angle: 90,
+    });
+  });
+
+  it("keeps the middle of text in place, though it turns around its corner", () => {
+    const text = (at: { x: number; y: number; angle: number }): Frame => ({
+      ...{ w: 120, h: 30 },
+      ...at,
+      anchor: { x: at.x, y: at.y },
+    });
+    const before = text({ x: 40, y: 60, angle: 20 });
+    const middle = framePoint(before, 0.5, 0.5);
+    const off = (at: ReturnType<typeof turn>) => {
+      const after = framePoint(text(at), 0.5, 0.5);
+      return Math.hypot(after.x - middle.x, after.y - middle.y);
+    };
+    expect(off(turnAroundMiddle(before, 200))).toBeCloseTo(0);
+    const right = { x: middle.x + 50, y: middle.y };
+    const below = { x: middle.x, y: middle.y + 50 };
+    const dragged = turn(before, right, below);
+    expect(dragged.angle).toBe(110);
+    expect(Number.isInteger(dragged.x) && Number.isInteger(dragged.y)).toBe(
+      true,
+    );
+    expect(off(dragged)).toBeLessThan(1); // Rounded to whole pixels.
   });
 });
 

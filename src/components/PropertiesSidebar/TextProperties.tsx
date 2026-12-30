@@ -1,4 +1,5 @@
 import { ColorField, OpacityField } from "./ColorField";
+import { turnText } from "@/meters/text";
 import { useSelectedMeter } from "@/hooks/use-editor";
 import { TEXT_MEASURES, measuresIn } from "@/services/measures";
 import React, { useEffect, useState } from "react";
@@ -135,7 +136,7 @@ const TextLayerProperties: React.FC = () => {
             label="Rotation"
             icon={Axis3D}
             value={String(meter.angle)}
-            onChange={(value) => change({ angle: Number(value) })}
+            onChange={(value) => change(turnText(meter, Number(value)))}
           />
         </div>
       </SidebarGroup>

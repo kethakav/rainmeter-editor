@@ -1,6 +1,6 @@
 // Text layers: Rainmeter's String meter.
 import { cssColor } from "./color";
-import type { Frame } from "./frame";
+import { Frame, turnAroundMiddle } from "./frame";
 
 export interface TextMeter {
   type: "text";
@@ -67,6 +67,14 @@ export function layoutText(ctx: TextContext, m: TextMeter) {
 export function textFrame(ctx: TextContext, m: TextMeter): Frame {
   const { w, h } = layoutText(ctx, m);
   return { x: m.x, y: m.y, w, h, angle: m.angle, anchor: { x: m.x, y: m.y } };
+}
+
+let measuring: CanvasRenderingContext2D | undefined;
+
+/** Turn text around its middle, for the properties panel (which has no canvas). */
+export function turnText(m: TextMeter, angle: number) {
+  measuring ??= document.createElement("canvas").getContext("2d")!;
+  return turnAroundMiddle(textFrame(measuring, m), angle);
 }
 
 export function drawText(ctx: CanvasRenderingContext2D, m: TextMeter) {

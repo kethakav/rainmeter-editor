@@ -14,6 +14,7 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [text] Text turns around its middle, like images and shapes, both with the handle and in the panel; it turned around its top-left corner
 - [text] Text is drawn inside its selection box again: it sat 5-8px too high at the default size, in every font, since the own canvas (193bc20). Exported positions were not affected
 - [canvas] Fabric.js is gone: our own canvas (`src/canvas/Stage.ts`) and layer data shaped like Rainmeter's meters (`src/meters`). Checked: canvas and exported skin match for every layer type
 - [canvas] Images and bars have resize handles, images and text can be turned by hand, rotators have a draggable pivot; dragging snaps to the skin and other layers (Alt: off); two fingers zoom and pan on touch screens

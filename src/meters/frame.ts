@@ -53,6 +53,24 @@ export const framePoint = (frame: Frame, fx: number, fy: number): Point =>
     frame.anchor,
   );
 
+/**
+ * Turn a frame to `angle` around its middle. Text turns around its corner in
+ * Rainmeter, so its position has to move along to keep the middle in place;
+ * frames anchored in their middle keep theirs.
+ */
+export function turnAroundMiddle(
+  frame: Frame,
+  angle: number,
+): Point & { angle: number } {
+  const middle = framePoint(frame, 0.5, 0.5);
+  const anchor = rotate(frame.anchor, angle - frame.angle, middle);
+  return {
+    x: frame.x + anchor.x - frame.anchor.x,
+    y: frame.y + anchor.y - frame.anchor.y,
+    angle,
+  };
+}
+
 /** Corners in drawing order. */
 export const corners = (frame: Frame): Point[] =>
   [
