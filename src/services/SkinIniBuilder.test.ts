@@ -189,6 +189,12 @@ describe("buildSkinIni", () => {
     await expect(ini).toMatchFileSnapshot(snap("text-custom"));
   });
 
+  it("exports the default black text color as 0,0,0", () => {
+    const layer = textLayer("Text1", "custom-text", { fill: "black" });
+    const { ini } = buildSkinIni([layer], null, [], metadata, false);
+    expect(ini).toContain("FontColor=0,0,0,255");
+  });
+
   it("exports every text measure", async () => {
     const measures = TEXT_MEASURES.map((m) => m.id);
     const layers = measures.map((m, i) =>

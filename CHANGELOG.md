@@ -23,6 +23,9 @@ behavior changed: scan the area tags, then `git show <hash>`.
 - [rotator] The rotator helpers follow the dragged layer exactly: they drifted when zoomed and broke on touch screens
 - [ui] Below 1024px the canvas uses the full width and the panels open over it, so the editor works on phones and narrow windows (properties and Export were unreachable)
 - [build] Remove unused `FontPreload.ts`; `npm run typecheck` also checks `vite.config.ts`
+- [text] Exported text sits where the editor shows it: text layers are anchored top-left (since Fabric 7 X/Y was the text's center, so export was off by half its size and rotated text turned around the wrong point). Text in older project files is converted on open without moving
+- [export] Default black text exports as `0,0,0` instead of `0,0,11`; FontSize uses 4/3 px per point instead of 1.33 (0.25% smaller)
+- [docs] `docs/canvas-research.md`: what should draw skins instead of Fabric, with prototypes in `prototypes/canvas-research/` (no app change)
 - [ui] Window title is "Rainmeter Editor"; removed the "Coming Soon" RAM/Network measure entries and Account footer; background color note shortened to one line; unused `Topbar.tsx` deleted
 - [ui] Number fields have limits (sizes and font size at least 1, opacity 0-100, radius and stroke at least 0); out-of-range input is clamped on blur
 - [export] Export dialog: Name is required, Enter submits, fields are remembered, cancelling the folder picker no longer shows "Export Failed", an existing skin folder asks before being overwritten, and errors show the real message
