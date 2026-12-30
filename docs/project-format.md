@@ -16,7 +16,7 @@ UTF-8 JSON, pretty-printed:
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "app": "rainmeter-editor",
   "background": { ... } | null,
   "layers": [ ... ],
@@ -26,7 +26,7 @@ UTF-8 JSON, pretty-printed:
 
 | Field        | Meaning                                                              |
 | ------------ | -------------------------------------------------------------------- |
-| `version`    | Format version (integer). Currently `1`. Newer versions are refused. |
+| `version`    | Format version (integer). Currently `2`. Newer versions are refused. |
 | `app`        | Always `"rainmeter-editor"`. Informational.                          |
 | `background` | The skin background, or `null` if there was none.                    |
 | `layers`     | Layers **bottom to top**: the same order as `LayerManager.layers`.   |
@@ -57,8 +57,22 @@ saved; restoring only one would grow the skin by a pixel on every save/load.
 | `fontName`   | Font chosen in the text panel, or the string `"null"` (LayerManager's default).                          |
 | `imageSrc`   | Image and rotator layers: **absolute path** of the image, or a key of `images`. Otherwise `""`.          |
 | `properties` | `[{ "property": "...", "value": "..." }]`: rotator offsets/angles, `shapeType`, etc. Values are strings. |
-| `object`     | Fabric `toObject()` data of the layer's object (see below).                                              |
+| `meter`      | Bar layers only: the bar's own data (see below).                                                         |
+| `object`     | Every other layer: Fabric `toObject()` data of the layer's object (see below).                           |
 | `uiElements` | Fabric data of the rotator helper group (pivot, range arc, line), or `null` for other layers.            |
+
+### `meter`
+
+Bar layers store this instead of `object` (`BarMeter` in `src/meters/bar.ts`):
+
+| Field                        | Meaning                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| `type`                       | `"bar"`                                                                   |
+| `x`, `y`                     | Top-left corner on the canvas (not relative to the skin).                 |
+| `w`, `h`                     | Size.                                                                     |
+| `orientation`, `flip`        | Rainmeter's `BarOrientation` (`"horizontal"` or `"vertical"`) and `Flip`. |
+| `barColor`, `barOpacity`     | Filled part: `"#rrggbb"` and 0 to 1.                                      |
+| `solidColor`, `solidOpacity` | Background behind it.                                                     |
 
 ### `object` and `uiElements`
 
@@ -97,9 +111,17 @@ those files. The field exists only in files, never in undo or autosave snapshots
   in the app's font folder on the machine that opens the project.
 - Nothing about the export dialog (skin name, author, scroll-resize) is saved.
 
+## Versions
+
+- **2**: bar layers have `meter` instead of `object`. Other layer types will
+  follow. No released app has saved a project yet, so until the first release
+  that does, more layers can move to `meter` within version 2.
+- **1**: bars were Fabric groups of two rectangles in `object`. `parseProject`
+  converts them (`barFromFabricGroup`).
+
 ## Changing the format
 
-1. **Additive changes** (a new optional field) keep `version: 1`. Loading must
+1. **Additive changes** (a new optional field) keep the version. Loading must
    work when the field is missing (old files).
 2. **Anything else** (renaming, removing or re-meaning a field): bump
    `PROJECT_VERSION`, and in `parseProject` convert older versions to the new

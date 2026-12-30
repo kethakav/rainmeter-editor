@@ -23,6 +23,7 @@ import {
   SerializableObject,
   serializeProject,
 } from "./ProjectSerializer";
+import { BarMeter, newBar } from "@/meters/bar";
 import { buildSkinIni, ExportLayer } from "./SkinIniBuilder";
 import { LayerProperties, LayerType } from "@/types/layers";
 
@@ -56,6 +57,16 @@ function stub(data: FabricData, children?: FabricData[]): Stub {
 async function reviveStub(data: FabricData): Promise<Stub> {
   const { objects, ...rest } = data as FabricData & { objects?: FabricData[] };
   return stub(rest, objects);
+}
+
+// A layer with our own data; toObject() must not be used for it.
+function meterStub(meter: BarMeter): Stub {
+  return {
+    meter,
+    toObject: () => {
+      throw new Error("meters are saved as data");
+    },
+  };
 }
 
 const emptyGroup = () => stub({ type: "Group" }, []);
@@ -179,22 +190,14 @@ function sampleLayers(): SerializableLayer[] {
     layer(
       "Bar1",
       LayerType.BAR,
-      stub(
-        {
-          type: "Group",
-          left: 420,
-          top: 400,
-          width: 200,
-          height: 10,
-          scaleX: 1.5,
-          scaleY: 1,
-          angle: 0,
-        },
-        [
-          { type: "Rect", fill: "#333333", opacity: 1 },
-          { type: "Rect", fill: "#00ff00", opacity: 0.5 },
-        ],
-      ),
+      meterStub({
+        ...newBar(420, 400),
+        w: 300,
+        h: 10,
+        orientation: "vertical",
+        flip: true,
+        barOpacity: 0.5,
+      }),
       { measure: "bar-cpu" },
     ),
     layer(
@@ -236,6 +239,7 @@ async function roundTrip(layers: SerializableLayer[]) {
   const text = JSON.stringify(serializeProject({ layers, background }));
   return restoreProject(parseProject(text), {
     reviveObject: reviveStub,
+    createMeter: meterStub,
     toAssetUrl: (p) => `asset://${p}`,
   });
 }
@@ -341,7 +345,7 @@ describe("ProjectSerializer", () => {
   it("handles a project without background", async () => {
     const project = serializeProject({ layers: [], background: null });
     expect(project).toEqual({
-      version: 1,
+      version: 2,
       app: "rainmeter-editor",
       background: null,
       layers: [],
@@ -357,9 +361,10 @@ describe("ProjectSerializer", () => {
       "utf-8",
     );
     const project = parseProject(text);
-    expect(project.version).toBe(1);
+    expect(project.version).toBe(2); // Upgraded while parsing.
     const restored = await restoreProject(project, {
       reviveObject: reviveStub,
+      createMeter: meterStub,
       toAssetUrl: (p) => `asset://${p}`,
     });
     expect(restored.layers.map((l) => [l.name, l.type, l.measure])).toEqual([
@@ -372,6 +377,33 @@ describe("ProjectSerializer", () => {
     ]);
     const { ini } = exportIni(restored.layers, restored.background);
     await expect(ini).toMatchFileSnapshot("./__snapshots__/project-v1.ini");
+  });
+
+  it("opens the saved v2 example file", async () => {
+    const text = readFileSync(
+      new URL("./__fixtures__/project-v2.rmproj", import.meta.url),
+      "utf-8",
+    );
+    const restored = await restoreProject(parseProject(text), {
+      reviveObject: reviveStub,
+      createMeter: meterStub,
+      toAssetUrl: (p) => `asset://${p}`,
+    });
+    const { ini } = exportIni(restored.layers, restored.background);
+    await expect(ini).toMatchFileSnapshot("./__snapshots__/project-v2.ini");
+  });
+
+  it("rejects a bar without valid data", () => {
+    const [bar] = serializeProject({
+      layers: sampleLayers().filter((l) => l.type === LayerType.BAR),
+      background,
+    }).layers;
+    for (const meter of [undefined, { ...bar.meter, w: "wide" }]) {
+      const layers = [{ ...bar, meter }];
+      expect(() =>
+        parseProject({ version: 2, background: null, layers }),
+      ).toThrow(/Layer 1/);
+    }
   });
 
   describe("images stored in the file", () => {
@@ -430,12 +462,12 @@ describe("ProjectSerializer", () => {
 
     it("rejects projects from a newer format version", () => {
       expect(() =>
-        parseProject({ version: 2, background: null, layers: [] }),
+        parseProject({ version: 3, background: null, layers: [] }),
       ).toThrow(/newer version/);
     });
 
     it("rejects unknown layer types and missing objects", () => {
-      const base = { version: 1, background: null };
+      const base = { version: 2, background: null };
       const good = serializeProject({ layers: sampleLayers(), background })
         .layers[0];
       expect(() =>

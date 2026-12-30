@@ -14,6 +14,9 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [bar] Bars have their own Rainmeter-shaped data (`src/meters/bar.ts`) and our own drawing inside a Fabric object (`BarObject.ts`), instead of a group of two Fabric rectangles. New bars export 200 x 50 instead of 201 x 51, and positions and sizes export as whole numbers
+- [bar] Fill Direction: left to right, right to left, bottom to top, top to bottom (`BarOrientation`, `Flip`)
+- [layers] Project format 2: bar layers are saved as `meter` instead of Fabric data. Format 1 files still open and export the same bars
 - [build] Browser version: `npm run build:web` makes a static site in `dist-web/`; `src/platform` holds everything that differs between the Windows app and the browser, ESLint keeps Tauri imports inside `src/platform/tauri`. `npm run dev` now runs the real browser version; the Tauri mock is gone (`docs/browser-version.md`)
 - [export] Browser: download the skin as `.zip` or as a `.rmskin` installer (`skinPackage.ts`). The Windows export writes the same files as before
 - [layers] Projects can hold their images in an optional `images` field (written by the browser version); the Windows app writes them to its data folder on open. Opening a project says which of its fonts are missing

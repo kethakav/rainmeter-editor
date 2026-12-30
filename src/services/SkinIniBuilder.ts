@@ -1,6 +1,7 @@
 // SkinIniBuilder.ts
 // Pure Rainmeter INI generation: no Tauri or filesystem access, so it can be unit-tested.
-import type { Group, IText, Line, Rect, TFiller } from "fabric";
+import type { IText, Line, Rect, TFiller } from "fabric";
+import type { BarMeter } from "@/meters/bar";
 import {
   findBarMeasure,
   findRotatorMeasure,
@@ -369,40 +370,26 @@ export function buildSkinIni(
     });
   };
 
-  const addBarMeterLayerOneMeasure = (
-    exporter: RainmeterSkinExporter,
-    layer: any,
-    adjustedX: number,
-    adjustedY: number,
-    _width: number,
-    _height: number,
-  ) => {
-    const barGroup = layer.fabricObject as Group;
-    const background = barGroup._objects[0] as Rect;
-    const foreground = barGroup._objects[1] as Rect;
+  const addBarMeter = (layer: ExportLayer) => {
+    const bar = layer.fabricObject.meter as BarMeter;
+    // Rainmeter cuts fractions off positions and sizes; round them instead.
+    const scaled = (v: number) => `(${Math.round(v)} * #Scale#)`;
     exporter.addLayer({
       meter: {
         type: "Bar",
         name: layer.name,
         measureName: "Measure" + layer.name,
         options: {
-          X: "(" + adjustedX.toString() + " * #Scale#)",
-          Y: "(" + adjustedY.toString() + " * #Scale#)",
-          W:
-            "(" + (barGroup.width * barGroup.scaleX).toString() + " * #Scale#)",
-          H:
-            "(" +
-            (barGroup.height * barGroup.scaleY).toString() +
-            " * #Scale#)",
-          BarOrientation: "Horizontal",
-          // Rainmeter: BarColor is the filled part, SolidColor the meter
-          // background behind it.
-          BarColor: foreground.fill
-            ? hexToRgb(foreground.fill, foreground.opacity)
-            : "0,0,0,255",
-          SolidColor: background.fill
-            ? hexToRgb(background.fill, background.opacity)
-            : "0,0,0,255",
+          X: scaled(bar.x - minX),
+          Y: scaled(bar.y - minY),
+          W: scaled(bar.w),
+          H: scaled(bar.h),
+          BarOrientation:
+            bar.orientation === "vertical" ? "Vertical" : "Horizontal",
+          ...(bar.flip ? { Flip: "1" } : {}),
+          // BarColor is the filled part, SolidColor the background behind it.
+          BarColor: hexToRgb(bar.barColor, bar.barOpacity),
+          SolidColor: hexToRgb(bar.solidColor, bar.solidOpacity),
         },
       },
     });
@@ -566,14 +553,7 @@ export function buildSkinIni(
         def
           .sections("Measure" + layer.name)
           .forEach((measure) => exporter.addLayer({ measure }));
-        addBarMeterLayerOneMeasure(
-          exporter,
-          layer,
-          adjustedX,
-          adjustedY,
-          layer.fabricObject.width,
-          layer.fabricObject.height,
-        );
+        addBarMeter(layer);
       }
     } else if (layer.type === "shape") {
       const shapeType =

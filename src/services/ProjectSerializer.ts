@@ -3,9 +3,10 @@
 // so it can be unit-tested and reused for editor state snapshots (undo/redo).
 // File I/O lives in ProjectIO.ts; rebuilding Fabric objects on the canvas lives
 // in LayerManager.loadProject, which passes a Fabric reviver to restoreProject.
+import { barFromFabricGroup, BarMeter, isBarMeter } from "@/meters/bar";
 import { LayerProperties, LayerType } from "@/types/layers";
 
-export const PROJECT_VERSION = 1;
+export const PROJECT_VERSION = 2;
 export const PROJECT_EXTENSION = "rmproj";
 
 /**
@@ -38,6 +39,8 @@ export type FabricData = Record<string, unknown>;
 export interface SerializableObject {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   toObject(propertiesToInclude?: any[]): any;
+  /** Our own data, for layers that have it (bars): saved instead of toObject(). */
+  meter?: BarMeter;
   _objects?: unknown[];
 }
 
@@ -93,8 +96,10 @@ export interface SavedLayer {
    */
   imageSrc: string;
   properties: LayerProperties[];
-  /** Fabric `toObject()` data. Image `src` is left out: see `imageSrc`. */
-  object: FabricData;
+  /** Rainmeter-shaped data of bar layers, which have no `object`. */
+  meter?: BarMeter;
+  /** Fabric `toObject()` data of other layers. Images have no `src`: see `imageSrc`. */
+  object?: FabricData;
   /** Rotator helper group (pivot, range, line), or null if the layer has none. */
   uiElements: FabricData | null;
 }
@@ -143,11 +148,15 @@ function serializeBackground(bg: SerializableBackground): SavedBackground {
 }
 
 function serializeLayer(layer: SerializableLayer): SavedLayer {
-  const object: FabricData = toJsonData(
-    layer.fabricObject.toObject(EXTRA_FABRIC_PROPS),
-  );
-  // The asset URL is derived from imageSrc on load (platform.imageUrl).
-  if (layer.imageSrc && isImageData(object)) delete object.src;
+  const { meter } = layer.fabricObject;
+  let object: FabricData | undefined;
+  if (!meter) {
+    object = toJsonData<FabricData>(
+      layer.fabricObject.toObject(EXTRA_FABRIC_PROPS),
+    );
+    // The asset URL is derived from imageSrc on load (platform.imageUrl).
+    if (layer.imageSrc && isImageData(object)) delete object.src;
+  }
 
   let uiElements: FabricData | null = null;
   const ui = layer.UIElements;
@@ -171,7 +180,7 @@ function serializeLayer(layer: SerializableLayer): SavedLayer {
       property: p.property,
       value: p.value,
     })),
-    object,
+    ...(meter ? { meter: toJsonData(meter) } : { object }),
     uiElements,
   };
 }
@@ -233,6 +242,16 @@ export function replaceImageSources(
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
+/** Format 1 stored bars as Fabric groups; later formats store a `meter`. */
+function upgradeV1(layers: unknown[]): unknown[] {
+  return layers.map((layer) => {
+    if (!isRecord(layer) || layer.type !== LayerType.BAR) return layer;
+    const { object, ...rest } = layer;
+    const meter = isRecord(object) ? barFromFabricGroup(object) : null;
+    return meter ? { ...rest, meter } : rest;
+  });
+}
+
 /** Parse and validate project file text (or already-parsed JSON). */
 export function parseProject(input: string | unknown): ProjectFile {
   let data: unknown = input;
@@ -265,12 +284,15 @@ export function parseProject(input: string | unknown): ProjectFile {
     }
   }
 
-  data.layers.forEach((layer, i) => {
+  const layers = data.version === 1 ? upgradeV1(data.layers) : data.layers;
+  layers.forEach((layer, i) => {
     if (
       !isRecord(layer) ||
       typeof layer.type !== "string" ||
       !LAYER_TYPES.has(layer.type) ||
-      !isRecord(layer.object) ||
+      !(layer.type === LayerType.BAR
+        ? isBarMeter(layer.meter)
+        : isRecord(layer.object)) ||
       !Array.isArray(layer.properties)
     ) {
       throw new ProjectFormatError(`Layer ${i + 1} in the project is invalid.`);
@@ -290,6 +312,8 @@ export function parseProject(input: string | unknown): ProjectFile {
 
   return {
     ...(data as unknown as ProjectFile),
+    version: PROJECT_VERSION,
+    layers: layers as SavedLayer[],
     background: (bg as SavedBackground | undefined) ?? null,
   };
 }
@@ -302,6 +326,8 @@ export type RestoredLayer<T> = Omit<SavedLayer, "object" | "uiElements"> & {
 export interface RestoreDeps<T> {
   /** Turn saved Fabric data back into an object (Fabric's enlivenObjects in the app). */
   reviveObject: (data: FabricData, layer: SavedLayer) => Promise<T>;
+  /** Build the object of a layer saved as our own data. */
+  createMeter: (meter: BarMeter, layer: SavedLayer) => T;
   /** Image source to a URL the canvas can load. `data` is the image's object. */
   toAssetUrl: (source: string, data: FabricData) => string;
 }
@@ -316,11 +342,16 @@ export async function restoreProject<T>(
 ): Promise<{ background: SavedBackground | null; layers: RestoredLayer<T>[] }> {
   const layers: RestoredLayer<T>[] = [];
   for (const saved of project.layers) {
-    const objectData = toJsonData(saved.object);
-    if (saved.imageSrc && isImageData(objectData)) {
-      objectData.src = deps.toAssetUrl(saved.imageSrc, objectData);
+    let fabricObject: T;
+    if (saved.meter) {
+      fabricObject = deps.createMeter(toJsonData(saved.meter), saved);
+    } else {
+      const objectData = toJsonData(saved.object ?? {});
+      if (saved.imageSrc && isImageData(objectData)) {
+        objectData.src = deps.toAssetUrl(saved.imageSrc, objectData);
+      }
+      fabricObject = await deps.reviveObject(objectData, saved);
     }
-    const fabricObject = await deps.reviveObject(objectData, saved);
     const UIElements = saved.uiElements
       ? await deps.reviveObject(
           { ...toJsonData(saved.uiElements), visible: false },
@@ -348,7 +379,7 @@ export async function restoreProject<T>(
 export function projectFontFamilies(project: ProjectFile): string[] {
   const families = project.layers
     .filter((l) => l.type === LayerType.TEXT)
-    .map((l) => l.object.fontFamily)
+    .map((l) => l.object?.fontFamily)
     .filter((f): f is string => typeof f === "string" && f !== "");
   return [...new Set(families)];
 }

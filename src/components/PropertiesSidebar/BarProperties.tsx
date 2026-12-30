@@ -1,7 +1,8 @@
 import { BAR_MEASURES } from "@/services/measures";
 import { useLayerContext } from "@/context/LayerContext";
 import { layerManager } from "@/services/LayerManager";
-import { Group, Rect } from "fabric";
+import { BarMeter, newBar } from "@/meters/bar";
+import { BarObject } from "@/meters/BarObject";
 import { useEffect, useState } from "react";
 import {
   SidebarGroup,
@@ -20,130 +21,67 @@ import {
   SelectValue,
 } from "../ui/select";
 
+// Rainmeter's BarOrientation and Flip, as one choice.
+const DIRECTIONS = [
+  {
+    id: "right",
+    label: "Left to right",
+    orientation: "horizontal",
+    flip: false,
+  },
+  { id: "left", label: "Right to left", orientation: "horizontal", flip: true },
+  { id: "up", label: "Bottom to top", orientation: "vertical", flip: false },
+  { id: "down", label: "Top to bottom", orientation: "vertical", flip: true },
+] as const;
+
 const BarLayerProperties: React.FC = () => {
   const canvas = layerManager.getCanvas();
   const { selectedLayer } = useLayerContext();
   const selectedLayerId = selectedLayer?.id;
 
-  const [barLayerProperties, setBarLayerProperties] = useState({
-    x: "",
-    y: "",
-    height: "",
-    width: "",
-    backgroundFill: "",
-    backgroundOpacity: "",
-    foregroundFill: "",
-    foregroundOpacity: "",
-    measure: "bar-cpu",
-  });
+  const [bar, setBar] = useState<BarMeter>(() => newBar(0, 0));
+  const [measure, setMeasure] = useState("bar-cpu");
 
   useEffect(() => {
     const layer = layerManager
       .getLayers()
       .find((layer) => layer.id === selectedLayerId);
-    const updateLayerProperties = () => {
-      if (layer && layer.type === "bar") {
-        const bar = layer.fabricObject;
-
-        if (layer.measure === "") {
-          layer.measure = "bar-cpu";
-        }
-        const measure = layer.measure || "bar-cpu";
-        const barGroup = layer.fabricObject as Group;
-        const background = barGroup._objects[0] as Rect;
-        const foreground = barGroup._objects[1] as Rect;
-
-        setBarLayerProperties({
-          x: bar.left?.toString() || "0",
-          y: bar.top?.toString() || "0",
-          height: (barGroup.height * barGroup.scaleY)?.toString() || "100",
-          width: (barGroup.width * barGroup.scaleX)?.toString() || "100",
-          backgroundFill: background.fill?.toString() || "#000000",
-          backgroundOpacity: background.opacity?.toString() || "1",
-          foregroundFill: foreground.fill?.toString() || "#000000",
-          foregroundOpacity: foreground.opacity?.toString() || "1",
-          measure: measure,
-        });
+    const refresh = () => {
+      if (layer?.fabricObject instanceof BarObject) {
+        if (layer.measure === "") layer.measure = "bar-cpu";
+        setBar(layer.fabricObject.meter);
+        setMeasure(layer.measure);
       }
     };
-    updateLayerProperties();
+    refresh();
+    if (!canvas) return;
+    const unsubscribe = [
+      canvas.on("selection:created", refresh),
+      canvas.on("selection:updated", refresh),
+      canvas.on("object:modified", refresh),
+      canvas.on("object:moving", refresh),
+    ];
+    return () => unsubscribe.forEach((off) => off());
+  }, [canvas, selectedLayerId]);
 
-    if (canvas) {
-      canvas.on("selection:created", updateLayerProperties);
-      canvas.on("selection:updated", updateLayerProperties);
-      canvas.on("object:modified", updateLayerProperties);
-      canvas.on("object:added", updateLayerProperties);
-      canvas.on("object:moving", updateLayerProperties);
-    }
-
-    return () => {
-      if (canvas) {
-        canvas.off("selection:created", updateLayerProperties);
-        canvas.off("selection:updated", updateLayerProperties);
-        canvas.off("object:modified", updateLayerProperties);
-        canvas.off("object:added", updateLayerProperties);
-        canvas.off("object:moving", updateLayerProperties);
-      }
-    };
-  }, [selectedLayerId]);
-
-  const handleInputChange = (
-    field: keyof typeof barLayerProperties,
-    value: string,
-  ) => {
-    if (selectedLayerId) {
-      const layer = layerManager
-        .getLayers()
-        .find((layer) => layer.id === selectedLayerId);
-      if (layer && layer.type === "bar") {
-        const bar = layer.fabricObject as Group;
-        const background = bar._objects[0] as Rect;
-        const foreground = bar._objects[1] as Rect;
-
-        if (field === "x") {
-          bar.set({ left: Number(value) });
-        } else if (field === "y") {
-          bar.set({ top: Number(value) });
-        }
-
-        const numValue = Math.max(1, Number(value)); // Ensure minimum value is 1
-        if (field === "width") {
-          bar.scaleX = numValue / (bar.width || 1);
-          setBarLayerProperties((prev) => ({
-            ...prev,
-            width: numValue.toString(),
-          }));
-        }
-        if (field === "height") {
-          bar.scaleY = numValue / (bar.height || 1);
-          setBarLayerProperties((prev) => ({
-            ...prev,
-            height: numValue.toString(),
-          }));
-        }
-        if (field === "backgroundFill") {
-          background.set({ fill: value });
-        }
-        if (field === "backgroundOpacity") {
-          background.set({ opacity: Number(value) });
-        }
-        if (field === "foregroundFill") {
-          foreground.set({ fill: value });
-        }
-        if (field === "foregroundOpacity") {
-          foreground.set({ opacity: Number(value) });
-        }
-        if (field === "measure") {
-          layerManager.updateMeasureForSelectedLayer(value);
-        }
-
-        setBarLayerProperties((prev) => ({ ...prev, [field]: value }));
-
-        bar.setCoords();
-        canvas?.renderAll();
-      }
-    }
+  const change = (values: Partial<Omit<BarMeter, "type">>) => {
+    const object = layerManager
+      .getLayers()
+      .find((layer) => layer.id === selectedLayerId)?.fabricObject;
+    if (!(object instanceof BarObject)) return;
+    object.update(values);
+    setBar(object.meter);
+    canvas?.renderAll();
   };
+
+  const changeMeasure = (value: string) => {
+    layerManager.updateMeasureForSelectedLayer(value);
+    setMeasure(value);
+  };
+
+  const direction = DIRECTIONS.find(
+    (d) => d.orientation === bar.orientation && d.flip === bar.flip,
+  )!;
 
   return (
     <div>
@@ -158,16 +96,16 @@ const BarLayerProperties: React.FC = () => {
           <PropertyInput
             id="bar-x"
             label="X"
-            value={barLayerProperties.x}
-            onChange={(value) => handleInputChange("x", value)}
+            value={String(bar.x)}
+            onChange={(value) => change({ x: Number(value) })}
           />
 
           {/* Y Position */}
           <PropertyInput
             id="bar-y"
             label="Y"
-            value={barLayerProperties.y}
-            onChange={(value) => handleInputChange("y", value)}
+            value={String(bar.y)}
+            onChange={(value) => change({ y: Number(value) })}
           />
         </div>
         <div className="flex space-x-4 px-2 py-2">
@@ -176,8 +114,8 @@ const BarLayerProperties: React.FC = () => {
             id="bar-width"
             label="W"
             min={1}
-            value={barLayerProperties.width}
-            onChange={(value) => handleInputChange("width", value)}
+            value={String(bar.w)}
+            onChange={(value) => change({ w: Number(value) })}
           />
 
           {/* Height */}
@@ -185,9 +123,35 @@ const BarLayerProperties: React.FC = () => {
             id="bar-height"
             label="H"
             min={1}
-            value={barLayerProperties.height}
-            onChange={(value) => handleInputChange("height", value)}
+            value={String(bar.h)}
+            onChange={(value) => change({ h: Number(value) })}
           />
+        </div>
+      </SidebarGroup>
+      <SidebarSeparator />
+      <SidebarGroup>
+        <SidebarGroupLabel>Fill Direction</SidebarGroupLabel>
+        <div className="flex space-x-4 px-2 py-2">
+          <Select
+            value={direction.id}
+            onValueChange={(id) => {
+              const { orientation, flip } = DIRECTIONS.find(
+                (d) => d.id === id,
+              )!;
+              change({ orientation, flip });
+            }}
+          >
+            <SelectTrigger id="bar-direction" className="w-52 shadow-none">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {DIRECTIONS.map((d) => (
+                <SelectItem key={d.id} value={d.id}>
+                  {d.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </SidebarGroup>
       <SidebarSeparator />
@@ -199,13 +163,11 @@ const BarLayerProperties: React.FC = () => {
               id="bar-foreground-color"
               type="color"
               className="w-8 h-8 border-none shadow-none pl-0 mx-0 mb-0.5 focus-visible:ring-transparent"
-              value={barLayerProperties.foregroundFill}
-              onChange={(e) =>
-                handleInputChange("foregroundFill", e.target.value)
-              }
+              value={bar.barColor}
+              onChange={(e) => change({ barColor: e.target.value })}
             />
             <Label className="text-xs mb-0.5 pl-0">
-              {barLayerProperties.foregroundFill.toUpperCase()}
+              {bar.barColor.toUpperCase()}
             </Label>
           </div>
           {/* Opacity */}
@@ -216,15 +178,8 @@ const BarLayerProperties: React.FC = () => {
               min={0}
               max={100}
               icon={Blend}
-              value={(
-                Number(barLayerProperties.foregroundOpacity) * 100
-              ).toString()} // Display as percentage
-              onChange={(value) =>
-                handleInputChange(
-                  "foregroundOpacity",
-                  (Number(value) / 100).toString(),
-                )
-              } // Convert back to decimal
+              value={String(bar.barOpacity * 100)} // Display as percentage
+              onChange={(value) => change({ barOpacity: Number(value) / 100 })} // Convert back to decimal
             />
             <span className="absolute right-2 text-gray-500">%</span>{" "}
             {/* Display percentage sign inside the input */}
@@ -240,13 +195,11 @@ const BarLayerProperties: React.FC = () => {
               id="bar-background-color"
               type="color"
               className="w-8 h-8 border-none shadow-none pl-0 mx-0 mb-0.5 focus-visible:ring-transparent"
-              value={barLayerProperties.backgroundFill}
-              onChange={(e) =>
-                handleInputChange("backgroundFill", e.target.value)
-              }
+              value={bar.solidColor}
+              onChange={(e) => change({ solidColor: e.target.value })}
             />
             <Label className="text-xs mb-0.5 pl-0">
-              {barLayerProperties.backgroundFill.toUpperCase()}
+              {bar.solidColor.toUpperCase()}
             </Label>
           </div>
           {/* Opacity */}
@@ -257,14 +210,9 @@ const BarLayerProperties: React.FC = () => {
               min={0}
               max={100}
               icon={Blend}
-              value={(
-                Number(barLayerProperties.backgroundOpacity) * 100
-              ).toString()} // Display as percentage
+              value={String(bar.solidOpacity * 100)} // Display as percentage
               onChange={(value) =>
-                handleInputChange(
-                  "backgroundOpacity",
-                  (Number(value) / 100).toString(),
-                )
+                change({ solidOpacity: Number(value) / 100 })
               } // Convert back to decimal
             />
             <span className="absolute right-2 text-gray-500">%</span>{" "}
@@ -278,11 +226,11 @@ const BarLayerProperties: React.FC = () => {
         <div className="flex space-x-4 px-2 py-2">
           {/* Select Disk Measure */}
           <Select
-            value={barLayerProperties.measure}
-            onValueChange={handleInputChange.bind(null, "measure") as any}
+            value={measure}
+            onValueChange={changeMeasure}
             defaultValue="bar-cpu"
           >
-            <SelectTrigger id="disk-select" className="w-52 shadow-none">
+            <SelectTrigger id="bar-measure" className="w-52 shadow-none">
               <SelectValue placeholder="Select Bar Measure" />
             </SelectTrigger>
             <SelectContent>

@@ -16,6 +16,8 @@ import {
   Text,
   util,
 } from "fabric";
+import { newBar } from "@/meters/bar";
+import { BarObject } from "@/meters/BarObject";
 import { platform } from "@/platform";
 import { defaultTextFont, SingleFontLoad } from "./singleFontLoad";
 import {
@@ -609,55 +611,8 @@ class LayerManager {
     }
   }
 
-  async addBarLayer(x: number, y: number) {
-    if (this.canvas) {
-      try {
-        // Fabric 7 defaults to a center origin. The bar must be anchored at
-        // its top-left: the foreground fills from the left edge of the
-        // background, and the exporter reads the group's left/top as X/Y.
-        const background = new Rect({
-          left: x,
-          top: y,
-          originX: "left",
-          originY: "top",
-          width: 200,
-          height: 50,
-          fill: "#000000",
-          hasControls: false,
-        });
-        const foreground = new Rect({
-          left: x,
-          top: y,
-          originX: "left",
-          originY: "top",
-          width: 150,
-          height: 50,
-          fill: "#FFA500",
-          hasControls: false,
-        });
-        const bar = new Group([background, foreground], {
-          originX: "left",
-          originY: "top",
-          centeredScaling: true,
-          centeredRotation: true,
-          hasControls: false,
-          perPixelTargetFind: true,
-        });
-        // const layerProperties: LayerProperties[] = [
-        //   {
-        //     property: "barOrientation",
-        //     value: 'horizontal'
-        //   },
-        //   {
-        //     property: "flip",
-        //     value: '0'
-        //   }
-        // ];
-        this.addLayer(LayerType.BAR, bar);
-      } catch (error) {
-        console.error("Error loading image:", error);
-      }
-    }
+  addBarLayer(x: number, y: number) {
+    this.addLayer(LayerType.BAR, new BarObject(newBar(x, y)));
   }
 
   subscribeToLayerChanges(listener: () => void) {
@@ -1052,6 +1007,11 @@ class LayerManager {
         }),
       reviveObject: async (data) => {
         const [object] = await util.enlivenObjects<FabricObject>([data]);
+        return object;
+      },
+      createMeter: (meter, layer) => {
+        const object = new BarObject(meter);
+        object.set({ visible: layer.visible, selectable: !layer.locked });
         return object;
       },
     });

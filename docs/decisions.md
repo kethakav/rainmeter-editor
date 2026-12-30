@@ -83,14 +83,22 @@ before the fix hold a center origin; loading re-anchors them so they stay where
 the editor showed them, and their exported X/Y become right. Removing the
 conversion makes those projects export wrong again.
 
-## Bar layers set a top-left origin explicitly
+## Meters get their own data and drawing, one type at a time
 
-`LayerManager.addBarLayer`. Fabric 7 changed the default `originX`/`originY`
-from left/top to center. The bar's two rects and their group set
-`originX: "left"`, `originY: "top"` so the foreground (the filled part) starts
-at the background's left edge, as a Rainmeter Bar meter does, and so the
-group's `left`/`top` is the top-left corner that `SkinIniBuilder` exports as
-X/Y and the Bar panel shows. Removing these makes the bar centered again.
+`src/meters`. Each layer type moves from "Fabric object is the data" to our own
+Rainmeter-shaped data with our own drawing, hosted in a Fabric object that only
+selects and drags (`docs/canvas-research.md` says why). Bars are first; the
+other types still use Fabric objects, so the serializer and exporter handle both
+(`meter` or `object`) until the last one has moved.
+
+`BarObject` keeps position and size in Fabric's `left`/`top`/`width`/`height`
+and builds `meter` from them on read. Fabric changes those fields while
+dragging, so a second copy would drift. It sets a top-left origin because Fabric
+7 defaults to center and Rainmeter's X/Y is the top-left corner.
+
+Bar positions stay in canvas coordinates, like every other layer and the skin
+background; the exporter subtracts the background's position. The exporter
+rounds them, because Rainmeter cuts fractions off.
 
 ## Closing the window always works, even if the unsaved-changes check fails
 

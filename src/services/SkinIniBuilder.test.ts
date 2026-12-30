@@ -11,6 +11,7 @@ import {
   ExportLayer,
   SkinBackgroundBounds,
 } from "./SkinIniBuilder";
+import { newBar } from "@/meters/bar";
 import { BAR_MEASURES, ROTATOR_MEASURES, TEXT_MEASURES } from "./measures";
 
 const metadata = {
@@ -89,7 +90,11 @@ function rotatorLayer(name: string, measure: string): ExportLayer {
   };
 }
 
-function barLayer(name: string, measure: string): ExportLayer {
+function barLayer(
+  name: string,
+  measure: string,
+  overrides: Partial<ReturnType<typeof newBar>> = {},
+): ExportLayer {
   return {
     name,
     type: "bar",
@@ -97,17 +102,15 @@ function barLayer(name: string, measure: string): ExportLayer {
     imageSrc: "",
     properties: [],
     fabricObject: {
-      left: 420,
-      top: 400,
-      width: 200,
-      height: 10,
-      scaleX: 1.5,
-      scaleY: 1,
-      angle: 0,
-      _objects: [
-        { fill: "#333333", opacity: 1 },
-        { fill: "#00ff00", opacity: 0.5 },
-      ],
+      meter: {
+        ...newBar(420, 400),
+        w: 300,
+        h: 10,
+        solidColor: "#333333",
+        barColor: "#00ff00",
+        barOpacity: 0.5,
+        ...overrides,
+      },
     },
   };
 }
@@ -262,6 +265,26 @@ describe("buildSkinIni", () => {
       false,
     );
     await expect(ini).toMatchFileSnapshot(snap("bar-measures"));
+  });
+
+  it("exports vertical, flipped and fractional bars", () => {
+    const { ini } = buildSkinIni(
+      [
+        barLayer("Tall", "bar-cpu", {
+          orientation: "vertical",
+          flip: true,
+          x: 420.6,
+          w: 10.4,
+        }),
+      ],
+      background,
+      [],
+      metadata,
+      false,
+    );
+    expect(ini).toContain("BarOrientation=Vertical\nFlip=1\n");
+    expect(ini).toContain("X=(21 * #Scale#)");
+    expect(ini).toContain("W=(10 * #Scale#)");
   });
 
   it("exports every shape type", async () => {

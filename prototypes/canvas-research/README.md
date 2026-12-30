@@ -17,3 +17,6 @@ http://localhost:1420/prototypes/canvas-research/index.html, or run:
   `npm i konva@10.14.0 fabric@7.4.0`
 
 The `.mjs` scripts need Playwright. Pictures go to `shots/`.
+
+`editor-vs-export.mjs` was written for commit 1c8dda0. It loads images the way the
+Windows app did then, so its image and rotator cases don't run on later code.

@@ -27,6 +27,7 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 - `src/components/sidebar-left.tsx` / `LayersSidebar.tsx` — layer list (drag-reorder with `@dnd-kit`).
 - `src/components/sidebar-right.tsx` — picks the panel in `src/components/PropertiesSidebar/*Properties.tsx` by layer type.
 - `src/services/SkinIniBuilder.ts` — `buildSkinIni()`: **pure** INI generation (no Tauri/fs), via the `RainmeterSkinExporter` class. Looks up `layer.measure` IDs (e.g. `"date-yyyy-mm-dd"`) in `measures.ts`. Returns the INI plus the fonts/images to copy.
+- `src/meters/` — layer types that have moved to our own data and drawing (so far: bars). `bar.ts` is pure (data, drawing, format 1 conversion), `BarObject.ts` hosts it in Fabric. New bar options go in `BarMeter`; move the other types the same way (`docs/canvas-research.md`, Plan).
 - `src/services/measures.ts` — **measure tables** (`TEXT_MEASURES`, `ROTATOR_MEASURES`, `BAR_MEASURES`): ID, dropdown label, category and the exported `[Measure]` sections. Both the properties panels and the exporter read them.
 - `src/services/ExportToINI.ts` — builds the skin and hands it to `platform.exportSkin`: a folder on Windows, a `.zip`/`.rmskin` download in the browser (`src/platform/browser/skinPackage.ts`, pure). Keep Tauri imports out of SkinIniBuilder so it stays testable.
 - `src/services/*Font*`, `fontMetadata.ts` — font list, loading and name reading (fontname). In the browser the built-in list is made at build time in `vite.config.ts`.
@@ -54,7 +55,7 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 ## Project files (`.rmproj`)
 
 - The format is documented in `docs/project-format.md`. Saved files must keep opening in later versions: read its "Changing the format" section before changing what `serializeProject()` writes or `parseProject()` accepts.
-- `src/services/__fixtures__/project-v1.rmproj` is a saved v1 file; never edit it to make a test pass. A failing fixture test means old projects would break.
+- `src/services/__fixtures__/project-v1.rmproj` and `project-v2.rmproj` are saved files of each format; never edit them to make a test pass. A failing fixture test means old projects would break.
 - The snapshot is also meant for undo/redo: new editor state that should survive a save (a new layer field, a new Fabric property LayerManager sets) goes into the serializer too (`EXTRA_FABRIC_PROPS` for Fabric properties).
 
 ## Rainmeter export conventions
