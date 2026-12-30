@@ -258,7 +258,8 @@ export function buildSkinIni(
   metadata: SkinMetadata,
   allowScrollResize: boolean,
 ): SkinIniResult {
-  const scaleCorrection = 1.33;
+  // Fabric sizes are pixels, Rainmeter's FontSize is points (1pt = 4/3px).
+  const scaleCorrection = 4 / 3;
 
   const exporter = new RainmeterSkinExporter(
     {
@@ -668,6 +669,8 @@ function hexToRgb(hex: string | TFiller, opacity: number): string {
   // Remove the '#' character if present
   // if hex is string
   if (typeof hex === "string") {
+    // New text layers use the color name, which isn't a hex number.
+    if (hex === "black") hex = "#000000";
     hex = hex.replace(/^#/, "");
 
     // Parse the hex color
