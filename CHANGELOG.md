@@ -15,6 +15,7 @@ behavior changed: scan the area tags, then `git show <hash>`.
 ## Unreleased
 
 - [ui] Notifications leave upward with a fade, the way they came, and are swiped away upward; they slid out to the right
+- [ui] Bottom bars: tools stay in the middle and zoom moves to the corner (a centered pair in narrower windows), all buttons are the same size (`BarButton.tsx`), and the Bar tool has its own icon instead of a second minus sign. The Reset View button is gone; the percentage and Ctrl+0 do the same
 - [export] Windows app: exporting again over a skin that is loaded in Rainmeter works; it failed because Rainmeter locks the skin's fonts
 - [image] Turned images export with `TransformationMatrix` instead of `ImageRotate`, moved by `Calc` measures. Stretched and turned images landed far off: Rainmeter ignores calculations inside the matrix. Checked in Rainmeter 4.5.28
 - [text] Lines of longer texts sit where Rainmeter puts them; ten lines drifted 4px apart, because Chrome rounds a font's height to whole pixels

@@ -27,6 +27,11 @@ value is used everywhere.
   component with the shadcn tool would undo that.
 - **Bigger controls depend on the pointer (`touch:`), not on the width**, so a
   narrow window on a PC stays compact and a tablet doesn't.
+- **The bottom bars no longer follow the pictures.** Tools are centered and zoom
+  is in the corner, so what adds things is apart from what moves the view. This
+  depends on the free part's width (a container query), not the window's: from
+  46rem the zoom bar fits beside centered tools, also with touch sizes. Below
+  that they are a centered pair, which wraps on phones.
 
 ## One build for the app and the browser, chosen at startup
 

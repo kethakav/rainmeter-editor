@@ -110,18 +110,18 @@ const CanvasRenderer: React.FC = () => {
           the top. Clicks go through it to the canvas. */}
       <div
         ref={freeRef}
-        className="pointer-events-none absolute inset-x-0 bottom-0 top-[4.25rem] z-10 lg:top-0"
+        className="pointer-events-none absolute inset-x-0 bottom-0 top-[4.25rem] z-10 [container-type:inline-size] lg:top-0"
       >
         {!hasLayers && (
           <p className="absolute inset-x-4 top-3 text-center text-xs text-muted-foreground lg:top-6">
             Pick a tool in the bar below, then click on the skin to add a layer.
           </p>
         )}
-        {/* Tools and zoom sit side by side; on narrow windows the zoom controls
-            wrap above the tools instead of covering them. */}
+        {/* With room: tools in the middle, zoom in the corner. Without: a pair
+            in the middle, and on phones the zoom bar wraps above the tools. */}
         <div
           ref={barsRef}
-          className="absolute inset-x-3 bottom-3 flex flex-wrap-reverse items-center justify-center gap-2 [&>*]:pointer-events-auto"
+          className="absolute inset-x-3 bottom-3 flex flex-wrap-reverse items-center justify-center gap-2 [&>*]:pointer-events-auto [@container(min-width:46rem)]:grid [@container(min-width:46rem)]:grid-cols-[1fr_auto_1fr]"
         >
           <Toolbar />
           <ZoomControl
