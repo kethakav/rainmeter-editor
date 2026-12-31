@@ -7,7 +7,15 @@
 // adds it to the UI and the export at once.
 
 export type RainmeterMeasureType =
-  "Time" | "Calc" | "String" | "Plugin" | "CPU" | "FreeDiskSpace";
+  | "Time"
+  | "Calc"
+  | "String"
+  | "Plugin"
+  | "CPU"
+  | "FreeDiskSpace"
+  | "PhysicalMemory"
+  | "NetIn"
+  | "NetOut";
 
 /** One exported [Measure] section. */
 export interface MeasureSection {
@@ -16,8 +24,27 @@ export interface MeasureSection {
   options: Record<string, string>;
 }
 
+export interface MeasureSettings {
+  /** Network speed that counts as 100%, in megabits per second. */
+  maxSpeed?: number;
+}
+
 /** Builds the [Measure] sections; `base` is "Measure" + layer name. */
-type SectionsBuilder = (base: string) => MeasureSection[];
+type SectionsBuilder = (
+  base: string,
+  settings?: MeasureSettings,
+) => MeasureSection[];
+
+export type MeasureCategory = "time" | "date" | "cpu" | "ram" | "net" | "disk";
+
+export const CATEGORY_NAMES: Record<MeasureCategory, string> = {
+  time: "Time",
+  date: "Date",
+  cpu: "CPU",
+  ram: "RAM",
+  net: "Network",
+  disk: "Disk",
+};
 
 interface MeasureDef<C extends string> {
   id: string;
@@ -26,19 +53,23 @@ interface MeasureDef<C extends string> {
   sections: SectionsBuilder;
 }
 
-export interface TextMeasureDef extends MeasureDef<
-  "time" | "date" | "cpu" | "disk"
-> {
+export interface TextMeasureDef extends MeasureDef<MeasureCategory> {
   /** Text of the String meter; %1 is the measure value. */
   text: string;
+  /** How the String meter writes the number. */
+  format?: Record<string, string>;
 }
 
-export interface RotatorMeasureDef extends MeasureDef<"time" | "cpu" | "disk"> {
+export interface RotatorMeasureDef extends MeasureDef<
+  Exclude<MeasureCategory, "date">
+> {
   /** Rotator ValueRemainder (full turn), for time measures. */
   valueRemainder?: number;
 }
 
-export type BarMeasureDef = MeasureDef<"cpu" | "disk">;
+export type BarMeasureDef = MeasureDef<
+  Exclude<MeasureCategory, "time" | "date">
+>;
 
 // ---- Section builders -------------------------------------------------------
 
@@ -87,6 +118,33 @@ const diskCUsage: SectionsBuilder = (base) => [
     },
   },
 ];
+
+/** Physical memory: used unless `extra` says otherwise. 0% to 100% is its size. */
+const ram =
+  (extra: Record<string, string> = {}): SectionsBuilder =>
+  (base) => [{ type: "PhysicalMemory", name: base, options: { ...extra } }];
+
+/** Traffic of the connection in use, in bytes per second. */
+const net =
+  (type: "NetIn" | "NetOut"): SectionsBuilder =>
+  (base, { maxSpeed } = {}) => [
+    {
+      type,
+      name: base,
+      options: {
+        Interface: "Best",
+        // Rainmeter wants the maximum in bits, although the value is in bytes.
+        ...(maxSpeed ? { MaxValue: String(Math.round(maxSpeed * 1e6)) } : {}),
+        // Follow a switch between cable and Wi-Fi.
+        DynamicVariables: "1",
+      },
+    },
+  ];
+
+/** Percentage of the measure's range, e.g. "45". */
+const PERCENT = { Percentual: "1", NumOfDecimals: "0" };
+/** Shortened with its unit, e.g. "7.4 G" for 7.4 GB. */
+const BYTES = { AutoScale: "1", NumOfDecimals: "1" };
 
 const CORES = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -145,6 +203,54 @@ export const TEXT_MEASURES: TextMeasureDef[] = [
     text: "%1%",
   })),
   {
+    id: "ram-used-percent",
+    category: "ram",
+    label: "Used RAM (%)",
+    sections: ram(),
+    text: "%1%",
+    format: PERCENT,
+  },
+  {
+    id: "ram-used",
+    category: "ram",
+    label: "Used RAM",
+    sections: ram(),
+    text: "%1B",
+    format: BYTES,
+  },
+  {
+    id: "ram-free",
+    category: "ram",
+    label: "Free RAM",
+    sections: ram({ InvertMeasure: "1" }),
+    text: "%1B",
+    format: BYTES,
+  },
+  {
+    id: "ram-total",
+    category: "ram",
+    label: "Total RAM",
+    sections: ram({ Total: "1" }),
+    text: "%1B",
+    format: BYTES,
+  },
+  {
+    id: "net-download",
+    category: "net",
+    label: "Download Speed",
+    sections: net("NetIn"),
+    text: "%1B/s",
+    format: BYTES,
+  },
+  {
+    id: "net-upload",
+    category: "net",
+    label: "Upload Speed",
+    sections: net("NetOut"),
+    text: "%1B/s",
+    format: BYTES,
+  },
+  {
     id: "disk-c-label",
     category: "disk",
     label: "Disk C Label",
@@ -156,21 +262,24 @@ export const TEXT_MEASURES: TextMeasureDef[] = [
     category: "disk",
     label: "Disk C Total Space",
     sections: diskC({ Total: "1" }),
-    text: "%1 B",
+    text: "%1B",
+    format: BYTES,
   },
   {
     id: "disk-c-free-space",
     category: "disk",
     label: "Disk C Free Space",
     sections: diskC(),
-    text: "%1 B",
+    text: "%1B",
+    format: BYTES,
   },
   {
     id: "disk-c-used-space",
     category: "disk",
     label: "Disk C Used Space",
     sections: diskC({ InvertMeasure: "1" }),
-    text: "%1 B",
+    text: "%1B",
+    format: BYTES,
   },
 ];
 
@@ -211,6 +320,24 @@ export const ROTATOR_MEASURES: RotatorMeasureDef[] = [
     sections: cpu(n),
   })),
   {
+    id: "rotator-ram-usage",
+    category: "ram",
+    label: "Used RAM",
+    sections: ram(),
+  },
+  {
+    id: "rotator-net-download",
+    category: "net",
+    label: "Download Speed",
+    sections: net("NetIn"),
+  },
+  {
+    id: "rotator-net-upload",
+    category: "net",
+    label: "Upload Speed",
+    sections: net("NetOut"),
+  },
+  {
     id: "rotator-disk-c-usage",
     category: "disk",
     label: "Disk C Usage",
@@ -222,6 +349,19 @@ export const ROTATOR_MEASURES: RotatorMeasureDef[] = [
 
 export const BAR_MEASURES: BarMeasureDef[] = [
   { id: "bar-cpu", category: "cpu", label: "CPU", sections: cpu() },
+  { id: "bar-ram", category: "ram", label: "RAM", sections: ram() },
+  {
+    id: "bar-net-download",
+    category: "net",
+    label: "Download Speed",
+    sections: net("NetIn"),
+  },
+  {
+    id: "bar-net-upload",
+    category: "net",
+    label: "Upload Speed",
+    sections: net("NetOut"),
+  },
   {
     id: "bar-disk",
     category: "disk",

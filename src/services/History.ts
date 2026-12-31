@@ -1,4 +1,4 @@
-// Undo/redo stack of editor states. Pure (no Fabric, no Tauri) so it can be
+// Undo/redo stack of editor states. Pure (no canvas, no Tauri) so it can be
 // unit-tested; `undoRedo.ts` feeds it project snapshots and restores them.
 
 export const DEFAULT_HISTORY_LIMIT = 100;

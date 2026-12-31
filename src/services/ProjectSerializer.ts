@@ -1,107 +1,29 @@
 // ProjectSerializer.ts
-// Pure project (.rmproj) serialization: no Tauri, filesystem or canvas access,
-// so it can be unit-tested and reused for editor state snapshots (undo/redo).
-// File I/O lives in ProjectIO.ts; rebuilding Fabric objects on the canvas lives
-// in LayerManager.loadProject, which passes a Fabric reviver to restoreProject.
-import { LayerProperties, LayerType } from "@/types/layers";
+// Pure project (.rmproj) format: no Tauri, filesystem or canvas access, so it
+// can be unit-tested and reused for editor state snapshots (undo/redo,
+// autosave). File I/O lives in ProjectIO.ts, showing a project in LayerManager.
+import { Meter, readMeter } from "@/meters";
+import { meterFromFabric } from "@/meters/fromFabric";
+import { LayerConfig, LayerProperties, LayerType, Skin } from "@/types/layers";
 
-export const PROJECT_VERSION = 1;
+export const PROJECT_VERSION = 3;
 export const PROJECT_EXTENSION = "rmproj";
-
-/**
- * Fabric properties that `toObject()` leaves out by default but that
- * LayerManager sets when it builds layers. Without them a reloaded layer would
- * get resize handles, lose its lock state, or rotate around the wrong point.
- */
-export const EXTRA_FABRIC_PROPS = [
-  "hasControls",
-  "hasBorders",
-  "selectable",
-  "evented",
-  "perPixelTargetFind",
-  "centeredScaling",
-  "centeredRotation",
-  "lockScalingX",
-  "lockScalingY",
-  "lockMovementX",
-  "lockMovementY",
-  "lockRotation",
-  "strokeUniform",
-  "outerWidth",
-  "outerHeight",
-];
-
-/** Plain, JSON-safe output of a Fabric object's `toObject()`. */
-export type FabricData = Record<string, unknown>;
-
-/** The part of a Fabric object the serializer uses. */
-export interface SerializableObject {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  toObject(propertiesToInclude?: any[]): any;
-  _objects?: unknown[];
-}
-
-/** The part of LayerManager's LayerConfig the serializer reads. */
-export interface SerializableLayer {
-  id: string;
-  type: LayerType;
-  name: string;
-  visible: boolean;
-  locked: boolean;
-  measure: string;
-  fontName: string;
-  imageSrc: string;
-  properties: LayerProperties[];
-  fabricObject: SerializableObject;
-  UIElements?: SerializableObject | null;
-}
-
-/** The skin background group: a dashed Rect (first child) plus a label. */
-export interface SerializableBackground {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  _objects?: { width?: number; height?: number; fill?: unknown }[];
-}
-
-/**
- * Skin background as saved. `width`/`height` are the group's (what the INI
- * exporter reads); `rectWidth`/`rectHeight`/`fill` are the visible rectangle's.
- */
-export interface SavedBackground {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  rectWidth: number;
-  rectHeight: number;
-  fill: string;
-}
-
-export interface SavedLayer {
-  id: string;
-  type: LayerType;
-  name: string;
-  visible: boolean;
-  locked: boolean;
-  measure: string;
-  fontName: string;
-  /** Absolute image path for image/rotator layers; "" otherwise. */
-  imageSrc: string;
-  properties: LayerProperties[];
-  /** Fabric `toObject()` data. Image `src` is left out: see `imageSrc`. */
-  object: FabricData;
-  /** Rotator helper group (pivot, range, line), or null if the layer has none. */
-  uiElements: FabricData | null;
-}
 
 export interface ProjectFile {
   version: typeof PROJECT_VERSION;
   app: "rainmeter-editor";
-  background: SavedBackground | null;
-  /** Bottom to top, the same order as LayerManager.layers. */
-  layers: SavedLayer[];
+  skin: Skin;
+  /**
+   * Bottom to top, the same order as LayerManager.layers. `imageSrc` is an
+   * absolute path or a key of `images`.
+   */
+  layers: LayerConfig[];
+  /**
+   * Images stored in the file itself, as PNG data URLs by `imageSrc`. Written
+   * by the browser version, which has no image paths; only in saved files,
+   * never in the snapshots used for undo.
+   */
+  images?: Record<string, string>;
 }
 
 export class ProjectFormatError extends Error {
@@ -113,77 +35,158 @@ export class ProjectFormatError extends Error {
 
 const LAYER_TYPES = new Set<string>(Object.values(LayerType));
 
-// Deep copy through JSON, so a snapshot never shares arrays/objects with live
-// layers and only holds what will actually be written to disk.
-const toJsonData = <T>(value: T): T => JSON.parse(JSON.stringify(value));
-
-const isImageData = (data: FabricData) =>
-  typeof data.type === "string" && data.type.toLowerCase() === "image";
-
-function serializeBackground(bg: SerializableBackground): SavedBackground {
-  const rect = bg._objects?.[0];
-  return {
-    left: bg.left,
-    top: bg.top,
-    width: bg.width,
-    height: bg.height,
-    rectWidth: rect?.width ?? bg.width,
-    rectHeight: rect?.height ?? bg.height,
-    fill: typeof rect?.fill === "string" ? rect.fill : "#ffffff",
-  };
-}
-
-function serializeLayer(layer: SerializableLayer): SavedLayer {
-  const object: FabricData = toJsonData(
-    layer.fabricObject.toObject(EXTRA_FABRIC_PROPS),
-  );
-  // The asset URL is derived from imageSrc on load (convertFileSrc).
-  if (layer.imageSrc && isImageData(object)) delete object.src;
-
-  let uiElements: FabricData | null = null;
-  const ui = layer.UIElements;
-  if (ui && (ui._objects?.length ?? 0) > 0) {
-    const data: FabricData = toJsonData(ui.toObject(EXTRA_FABRIC_PROPS));
-    // Shown only while the layer is selected: selection state, not project state.
-    delete data.visible;
-    uiElements = data;
-  }
-
-  return {
-    id: layer.id,
-    type: layer.type,
-    name: layer.name,
-    visible: layer.visible,
-    locked: layer.locked,
-    measure: layer.measure,
-    fontName: layer.fontName,
-    imageSrc: layer.imageSrc,
-    properties: layer.properties.map((p) => ({
-      property: p.property,
-      value: p.value,
-    })),
-    object,
-    uiElements,
-  };
-}
-
-/** Snapshot the editor state as a versioned, JSON-safe project. */
+/** Snapshot the editor state as a versioned project, detached from it. */
 export function serializeProject(state: {
-  layers: SerializableLayer[];
-  background: SerializableBackground | null | undefined;
+  layers: LayerConfig[];
+  skin: Skin;
 }): ProjectFile {
+  const { width, height, fill } = state.skin;
   return {
     version: PROJECT_VERSION,
     app: "rainmeter-editor",
-    background: state.background ? serializeBackground(state.background) : null,
-    layers: state.layers.map(serializeLayer),
+    skin: { width, height, fill },
+    layers: state.layers.map((l) => ({
+      id: l.id,
+      type: l.type,
+      name: l.name,
+      visible: l.visible,
+      locked: l.locked,
+      measure: l.measure,
+      imageSrc: l.imageSrc,
+      meter: { ...l.meter },
+    })),
+  };
+}
+
+const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
+
+export function pngToDataUrl(bytes: Uint8Array): string {
+  let binary = "";
+  // In chunks: spreading a whole image overflows the argument limit.
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return PNG_DATA_URL_PREFIX + btoa(binary);
+}
+
+export function dataUrlToBytes(dataUrl: string): Uint8Array<ArrayBuffer> {
+  let binary: string;
+  try {
+    binary = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+  } catch {
+    throw new ProjectFormatError("The project's images are invalid.");
+  }
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+
+/** Image sources used by the project's layers, without duplicates. */
+export function projectImageSources(project: ProjectFile): string[] {
+  const sources = project.layers.map((l) => l.imageSrc).filter(Boolean);
+  return [...new Set(sources)];
+}
+
+/** Copy of the project with layers pointed at other image sources. */
+export function replaceImageSources(
+  project: ProjectFile,
+  replacements: Map<string, string>,
+): ProjectFile {
+  return {
+    ...project,
+    layers: project.layers.map((layer) => ({
+      ...layer,
+      imageSrc: replacements.get(layer.imageSrc) ?? layer.imageSrc,
+    })),
   };
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** Parse and validate project file text (or already-parsed JSON). */
+const DEFAULT_SKIN: Skin = { width: 400, height: 300, fill: "#ffffff" };
+
+/** Skin and layers of any format version, not checked yet. */
+function readState(data: Record<string, unknown>): {
+  skin: unknown;
+  layers: unknown[];
+} {
+  const layers = data.layers as unknown[];
+  if (data.version === PROJECT_VERSION) return { skin: data.skin, layers };
+
+  // Formats 1 and 2 stored Fabric objects (2: except bars), all in canvas
+  // coordinates with the skin somewhere on the canvas.
+  const bg = data.background ?? {};
+  const old = isRecord(bg) ? bg : {};
+  const number = (value: unknown, fallback: number) =>
+    value === undefined ? fallback : value;
+  const left = Number(number(old.left, 0));
+  const top = Number(number(old.top, 0));
+  return {
+    skin: {
+      width: number(old.rectWidth, DEFAULT_SKIN.width),
+      height: number(old.rectHeight, DEFAULT_SKIN.height),
+      fill: old.fill ?? DEFAULT_SKIN.fill,
+    },
+    layers: layers.map((layer) => {
+      if (!isRecord(layer)) return layer;
+      const properties = Array.isArray(layer.properties)
+        ? (layer.properties as LayerProperties[])
+        : [];
+      const meter = isRecord(layer.meter)
+        ? (layer.meter as unknown as Meter)
+        : isRecord(layer.object)
+          ? meterFromFabric(String(layer.type), layer.object, properties)
+          : null;
+      if (!meter) return { ...layer, meter: null };
+      return {
+        ...layer,
+        meter: { ...meter, x: meter.x - left, y: meter.y - top },
+      };
+    }),
+  };
+}
+
+function readSkin(skin: unknown): Skin {
+  if (
+    !isRecord(skin) ||
+    !Number.isFinite(skin.width) ||
+    !Number.isFinite(skin.height) ||
+    typeof skin.fill !== "string"
+  ) {
+    throw new ProjectFormatError("The project's skin background is invalid.");
+  }
+  const { width, height, fill } = skin as unknown as Skin;
+  return { width, height, fill };
+}
+
+function readLayer(layer: unknown, index: number): LayerConfig {
+  const meter = isRecord(layer) ? readMeter(layer.meter) : null;
+  if (
+    !isRecord(layer) ||
+    typeof layer.type !== "string" ||
+    !LAYER_TYPES.has(layer.type) ||
+    meter?.type !== layer.type
+  ) {
+    throw new ProjectFormatError(
+      `Layer ${index + 1} in the project is invalid.`,
+    );
+  }
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  return {
+    id: text(layer.id) || `layer_${index + 1}`,
+    type: layer.type as LayerType,
+    name: text(layer.name) || `Layer${index + 1}`,
+    visible: layer.visible !== false,
+    locked: layer.locked === true,
+    measure: text(layer.measure),
+    imageSrc: text(layer.imageSrc),
+    meter,
+  };
+}
+
+/**
+ * Parse and check project file text (or already-parsed JSON) of any format
+ * version. The result is always in the current format.
+ */
 export function parseProject(input: string | unknown): ProjectFile {
   let data: unknown = input;
   if (typeof input === "string") {
@@ -207,87 +210,32 @@ export function parseProject(input: string | unknown): ProjectFile {
     throw new ProjectFormatError("The file is not a Rainmeter Editor project.");
   }
 
-  const bg = data.background;
-  if (bg !== null && bg !== undefined) {
-    const keys = ["left", "top", "width", "height", "rectWidth", "rectHeight"];
-    if (!isRecord(bg) || keys.some((k) => typeof bg[k] !== "number")) {
-      throw new ProjectFormatError("The project's skin background is invalid.");
-    }
+  const { skin, layers } = readState(data);
+
+  const images = data.images;
+  if (
+    images !== undefined &&
+    (!isRecord(images) ||
+      Object.values(images).some(
+        (v) => typeof v !== "string" || !v.startsWith(PNG_DATA_URL_PREFIX),
+      ))
+  ) {
+    throw new ProjectFormatError("The project's images are invalid.");
   }
 
-  data.layers.forEach((layer, i) => {
-    if (
-      !isRecord(layer) ||
-      typeof layer.type !== "string" ||
-      !LAYER_TYPES.has(layer.type) ||
-      !isRecord(layer.object) ||
-      !Array.isArray(layer.properties)
-    ) {
-      throw new ProjectFormatError(`Layer ${i + 1} in the project is invalid.`);
-    }
-  });
-
   return {
-    ...(data as unknown as ProjectFile),
-    background: (bg as SavedBackground | undefined) ?? null,
+    version: PROJECT_VERSION,
+    app: "rainmeter-editor",
+    skin: readSkin(skin),
+    layers: layers.map(readLayer),
+    ...(images ? { images: images as Record<string, string> } : {}),
   };
 }
 
-export type RestoredLayer<T> = Omit<SavedLayer, "object" | "uiElements"> & {
-  fabricObject: T;
-  UIElements: T | null;
-};
-
-export interface RestoreDeps<T> {
-  /** Turn saved Fabric data back into an object (Fabric's enlivenObjects in the app). */
-  reviveObject: (data: FabricData, layer: SavedLayer) => Promise<T>;
-  /** Image path to a URL the canvas can load (convertFileSrc in the app). */
-  toAssetUrl: (path: string) => string;
-}
-
-/**
- * Rebuild layer objects from a project without touching the canvas, so a
- * project that fails to load leaves the current one alone.
- */
-export async function restoreProject<T>(
-  project: ProjectFile,
-  deps: RestoreDeps<T>,
-): Promise<{ background: SavedBackground | null; layers: RestoredLayer<T>[] }> {
-  const layers: RestoredLayer<T>[] = [];
-  for (const saved of project.layers) {
-    const objectData = toJsonData(saved.object);
-    if (saved.imageSrc && isImageData(objectData)) {
-      objectData.src = deps.toAssetUrl(saved.imageSrc);
-    }
-    const fabricObject = await deps.reviveObject(objectData, saved);
-    const UIElements = saved.uiElements
-      ? await deps.reviveObject(
-          { ...toJsonData(saved.uiElements), visible: false },
-          saved,
-        )
-      : null;
-    layers.push({
-      id: saved.id,
-      type: saved.type,
-      name: saved.name,
-      visible: saved.visible,
-      locked: saved.locked,
-      measure: saved.measure,
-      fontName: saved.fontName,
-      imageSrc: saved.imageSrc,
-      properties: toJsonData(saved.properties),
-      fabricObject,
-      UIElements,
-    });
-  }
-  return { background: project.background, layers };
-}
-
-/** Font families used by text layers, to load before reviving them. */
+/** Fonts used by text layers, to load before showing them. */
 export function projectFontFamilies(project: ProjectFile): string[] {
-  const families = project.layers
-    .filter((l) => l.type === LayerType.TEXT)
-    .map((l) => l.object.fontFamily)
-    .filter((f): f is string => typeof f === "string" && f !== "");
-  return [...new Set(families)];
+  const fonts = project.layers.flatMap(({ meter }) =>
+    meter.type === "text" && meter.font ? [meter.font] : [],
+  );
+  return [...new Set(fonts)];
 }

@@ -1,994 +1,379 @@
-//LayerManager.ts
-// import { useToolContext } from '@/context/ToolContext';
+// LayerManager.ts
+// Source of truth for the editor: the skin, the layers, what is selected and
+// the active tool. Plain data; src/canvas/Stage.ts draws and edits it.
 import { arrayMove } from "@dnd-kit/sortable";
-import { join, resourceDir } from "@tauri-apps/api/path";
-import {
-  ActiveSelection,
-  Canvas,
-  Circle,
-  FabricObject,
-  FabricObjectProps,
-  Rect,
-  Triangle,
-  IText,
-  FabricImage,
-  Group,
-  Line,
-  Text,
-  util,
-} from "fabric";
-import { convertFileSrc } from "@tauri-apps/api/core";
-import { SingleFontLoad } from "./singleFontLoad";
-import {
-  LayerConfig,
-  LayerProperties,
-  LayerType,
-  ShapeSubType,
-} from "@/types/layers";
+import type { Meter } from "@/meters";
+import { newBar } from "@/meters/bar";
+import { isCropped, newImage, shownSize } from "@/meters/image";
+import { newRotator } from "@/meters/rotator";
+import { newShape } from "@/meters/shape";
+import { newText } from "@/meters/text";
+import { platform } from "@/platform";
+import { LayerConfig, LayerType, ShapeSubType, Skin } from "@/types/layers";
+import { getImage, loadImage, naturalSize } from "./imageCache";
 import {
   ProjectFile,
   projectFontFamilies,
-  restoreProject,
-  SavedBackground,
   serializeProject,
 } from "./ProjectSerializer";
+import { automaticNumber, copyName, typeLabel } from "./layerNames";
+import { sampleText } from "./sampleText";
+import { defaultTextFont, SingleFontLoad } from "./singleFontLoad";
 
-/** LayerConfig fields that addLayer otherwise fills with defaults (used on load). */
-export interface AddLayerOptions {
-  id?: string;
-  name?: string;
-  visible?: boolean;
-  locked?: boolean;
-  measure?: string;
-  fontName?: string;
-  /** Select the new layer (default true). */
-  select?: boolean;
+type Listener = () => void;
+
+const DEFAULT_MEASURES: Partial<Record<LayerType, string>> = {
+  [LayerType.TEXT]: "custom-text",
+  [LayerType.ROTATOR]: "rotator-time-second",
+  [LayerType.BAR]: "bar-cpu",
+};
+
+/** A set of listeners. `subscribe` returns the unsubscribe function. */
+function createSignal() {
+  const listeners = new Set<Listener>();
+  return {
+    emit: () => listeners.forEach((listener) => listener()),
+    subscribe: (listener: Listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
 }
 
 class LayerManager {
   private static instance: LayerManager | null = null;
-  public canvas: Canvas | null = null;
-  private skinBackground: FabricObject | null = null;
 
+  /** Bottom to top. */
+  public layers: LayerConfig[] = [];
+  public skin: Skin = { width: 400, height: 300, fill: "#ffffff" };
+  public selectedIds: readonly string[] = [];
   public activeTool: string = "select";
   public shapeSubType: ShapeSubType = "rect";
 
-  public layers: LayerConfig[] = [];
+  private layerCounts = this.zeroCounts();
 
-  private listeners: (() => void)[] = [];
+  private changes = createSignal();
+  private listChanges = createSignal();
+  private toolChanges = createSignal();
+  private projectResets = createSignal();
 
-  private layerCounts: { [key in LayerType]: number } = {
-    [LayerType.TEXT]: 0,
-    [LayerType.SHAPE]: 0,
-    [LayerType.IMAGE]: 0,
-    [LayerType.ROTATOR]: 0,
-    [LayerType.BAR]: 0,
-  };
-
-  private constructor() {} // Make the constructor private
+  private constructor() {}
 
   public static getInstance(): LayerManager {
-    if (!LayerManager.instance) {
-      LayerManager.instance = new LayerManager();
-    }
+    LayerManager.instance ??= new LayerManager();
     return LayerManager.instance;
   }
 
-  public setCanvas(canvas: Canvas) {
-    this.canvas = canvas;
+  // Listeners ================================================================
+
+  /** Anything visible changed: a layer, the skin or the selection. */
+  public subscribe = this.changes.subscribe;
+  /** Layers were added, removed, reordered or replaced. */
+  public subscribeToLayerChanges = this.listChanges.subscribe;
+  public subscribeToToolChanges = this.toolChanges.subscribe;
+  /** The editor started a new project or opened one (not on undo). */
+  public subscribeToProjectReset = this.projectResets.subscribe;
+
+  private notifyLayerChange() {
+    this.listChanges.emit();
+    this.changes.emit();
   }
 
-  public getCanvas() {
-    return this.canvas;
+  /** Redraw, e.g. after a font loaded. */
+  public refresh() {
+    this.changes.emit();
   }
 
-  public setSkinBackground() {
-    if (this.canvas) {
-      const skinBackground = new Rect({
-        width: 400,
-        height: 300,
-        stroke: "#838383",
-        fill: "#ffffff",
-        strokeWidth: 1,
-        originX: "center",
-        originY: "center",
-        strokeDashArray: [5, 5],
-        hasControls: false,
-        hasBorders: false,
-      });
-
-      const backgroundText = new Text("Skin Background", {
-        lockScalingX: true,
-        lockScalingY: true,
-        fontSize: 18,
-        fontFamily: "Arial",
-        fill: "#838383",
-        opacity: 1,
-        originX: "center",
-        originY: "center",
-        hasControls: false,
-        hasBorders: false,
-      });
-
-      const backgroundGroup = new Group([skinBackground, backgroundText], {
-        left: 400,
-        top: 200,
-        originX: "left",
-        originY: "top",
-        hasControls: false,
-        hasBorders: false,
-      });
-      backgroundGroup.setCoords();
-      // background group clipping so that it doesn't clip object when the objects are scaled
-
-      backgroundGroup.set({
-        visible: true,
-      });
-      this.skinBackground = backgroundGroup;
-
-      this.canvas.sendObjectToBack(backgroundGroup);
-      this.canvas.add(backgroundGroup);
-      this.canvas.renderAll();
-      this.markSaved(); // An empty new project has nothing to lose.
-      this.notifyProjectReset();
-    }
-  }
-
-  public getSkinBackground() {
-    return this.skinBackground;
-  }
-
-  private toolChangeListeners: (() => void)[] = [];
+  // Tools ====================================================================
 
   setActiveTool(tool: string) {
+    if (tool !== "select") this.setCropping(false);
     this.activeTool = tool;
-    // Notify tool change listeners
-    this.toolChangeListeners.forEach((listener) => listener());
+    this.toolChanges.emit();
   }
 
   setShapeSubType(subType: ShapeSubType) {
     this.shapeSubType = subType;
   }
 
-  // Add methods to subscribe and unsubscribe to tool changes
-  subscribeToToolChanges(listener: () => void) {
-    this.toolChangeListeners.push(listener);
-  }
-
-  unsubscribeFromToolChanges(listener: () => void) {
-    this.toolChangeListeners = this.toolChangeListeners.filter(
-      (l) => l !== listener,
-    );
-  }
-
+  /** Use the active tool at a point of the skin. */
   addLayerWithMouse(x: number, y: number) {
-    if (this.canvas) {
-      if (this.activeTool === "text") {
-        this.addTextLayer("Hello There!", x, y);
-        this.setActiveTool("select");
-      }
-      if (this.activeTool === "image") {
-        this.addImageLayer(x, y);
-        this.setActiveTool("select");
-      }
-      if (this.activeTool === "rotator") {
-        this.addRotatorLayer(x, y);
-        this.setActiveTool("select");
-      }
-      if (this.activeTool === "bar") {
-        this.addBarLayer(x, y);
-        this.setActiveTool("select");
-      }
-      if (this.activeTool === "shape") {
-        this.addShapeLayer(this.shapeSubType, { left: x, top: y });
-        this.setActiveTool("select");
-      }
-    }
-
-    return;
+    const tool = this.activeTool;
+    this.setActiveTool("select");
+    if (tool === "text") void this.addTextLayer("Hello There!", x, y);
+    if (tool === "image") void this.addImageLayer(x, y);
+    if (tool === "rotator") void this.addRotatorLayer(x, y);
+    if (tool === "bar") this.addBarLayer(x, y);
+    if (tool === "shape") this.addShapeLayer(this.shapeSubType, x, y);
   }
 
-  // Add a new layer to the stack
-  addLayer(
-    type: LayerType,
-    fabricObject: FabricObject,
-    imageSrc: string = "",
-    UIElements: FabricObject = new Group(),
-    properties: LayerProperties[] = [],
-    options: AddLayerOptions = {},
-  ) {
-    if (this.canvas) {
-      const newLayer: LayerConfig = {
-        id: options.id ?? this.generateUniqueId(),
-        // mmtype,
-        type,
-        fabricObject,
-        visible: options.visible ?? true,
-        locked: options.locked ?? false,
-        name: options.name ?? this.generateLayerName(type),
-        measure: "",
-        fontName: "null",
-        imageSrc: imageSrc,
-        UIElements: UIElements,
-        properties: properties,
-      };
+  // Adding ===================================================================
 
-      // Set measure
-      if (type === LayerType.TEXT) {
-        newLayer.measure = "custom-text";
-      }
-      if (type === LayerType.ROTATOR) {
-        newLayer.measure = "rotator-time-second";
-      }
-      if (options.measure !== undefined) newLayer.measure = options.measure;
-      if (options.fontName !== undefined) newLayer.fontName = options.fontName;
-
-      // Add to canvas and layers array
-      this.canvas.add(fabricObject);
-      this.canvas.add(UIElements);
-      this.layers.push(newLayer);
-      this.notifyListeners();
-
-      // Select the newly added layer
-      if (options.select ?? true) this.selectLayer(newLayer.id);
-
-      //   return newLayer;
-    }
-    // return null; // Return null if canvas is not set
-  }
-
-  // Add text layer
-  async addTextLayer(text: string = "Hello There!", x: number, y: number) {
-    await SingleFontLoad("Abtera Bold");
-
-    if (this.canvas) {
-      const textObject = new IText(text, {
-        left: x,
-        top: y,
-        fill: "black",
-        fontFamily: "Abtera Bold",
-        textAlign: "justify-left",
-        fontSize: 24,
-        hasControls: false,
-      });
-
-      this.addLayer(LayerType.TEXT, textObject);
-    } else {
-      return null;
-    }
-  }
-
-  public updateFontForSelectedLayer(font: string) {
-    if (this.canvas) {
-      const activeObject = this.canvas.getActiveObject();
-      if (activeObject) {
-        const activeLayer = this.getLayerByFabricObject(activeObject);
-        if (activeLayer) {
-          activeLayer.fontName = font; // Update the font
-        }
-        activeObject.set("fontFamily", font); // Update the font
-        this.canvas.renderAll(); // Re-render the canvas to reflect changes
-      }
-    }
-  }
-
-  public async updateImageForSelectedLayer(imageSource: string) {
-    // const { setSelectedLayerId, setSelectedLayer } = useLayerContext();
-    const sourcePath = await join(imageSource as string);
-    const assetUrl = convertFileSrc(sourcePath);
-
-    if (this.canvas) {
-      const activeObject = this.canvas.getActiveObject();
-      if (activeObject) {
-        const activeLayer = this.getLayerByFabricObject(activeObject);
-        // Update the image source
-        const fabricImage = activeObject as FabricImage;
-        await fabricImage.setSrc(assetUrl);
-        if (activeLayer) {
-          activeLayer.imageSrc = imageSource; // Update the image source
-          const offsetX = activeLayer.properties.find(
-            (prop) => prop.property === "offsetX",
-          );
-          const offsetY = activeLayer.properties.find(
-            (prop) => prop.property === "offsetY",
-          );
-          if (offsetX) {
-            offsetX.value = "0";
-          }
-          if (offsetY) {
-            offsetY.value = "0";
-          }
-          // setSelectedLayerId(activeLayer.id);
-          // setSelectedLayer(activeLayer);
-        }
-        // update properties Sidebar
-        // this.updatePropertiesSidebar(activeLayer);
-
-        // offsetX: layer.properties.find(prop => prop.property === 'offsetX')?.value.toString() || '0',
-
-        activeLayer?.UIElements.set({
-          visible: true,
-          left: activeLayer.fabricObject.left,
-          top: activeLayer.fabricObject.top,
-        });
-        activeLayer?.fabricObject.setCoords();
-        this.canvas.renderAll(); // Re-render the canvas to reflect changes
-      }
-    }
-  }
-
-  public getLayerByFabricObject(fabricObject: FabricObject) {
-    return this.layers.find((layer) => layer.fabricObject === fabricObject);
-  }
-
-  public updateMeasureForSelectedLayer(measure: string) {
-    if (this.canvas) {
-      const activeObject = this.canvas.getActiveObject();
-      if (activeObject) {
-        const actLayer = this.getLayerByFabricObject(activeObject);
-        if (actLayer) {
-          actLayer.measure = measure; // Update the measure in the layerConfig
-          // Time ========================================================================
-          if (measure === "time-hour-minute-24") {
-            activeObject.set("text", "15:15");
-          }
-          if (measure === "time-hour-minute-12") {
-            activeObject.set("text", "03:15 PM");
-          }
-          if (measure === "time-hour-24") {
-            activeObject.set("text", "15");
-          }
-          if (measure === "time-hour-12") {
-            activeObject.set("text", "03");
-          }
-          if (measure === "time-minute") {
-            activeObject.set("text", "30");
-          }
-          if (measure === "time-second") {
-            activeObject.set("text", "45");
-          }
-          if (measure === "time-am-pm") {
-            activeObject.set("text", "PM");
-          }
-          // Date ========================================================================
-          if (measure === "date-yyyy-mm-dd") {
-            activeObject.set("text", "2025-01-01");
-          }
-          if (measure === "date-mm-dd-yy") {
-            activeObject.set("text", "01/01/25");
-          }
-          if (measure === "custom-text") {
-            activeObject.set("text", "Custom Text");
-          }
-          if (measure === "date-month-number") {
-            activeObject.set("text", "01");
-          }
-          if (measure === "date-month-full") {
-            activeObject.set("text", "January");
-          }
-          if (measure === "date-month-short") {
-            activeObject.set("text", "Jan");
-          }
-          if (measure === "date-day-number") {
-            activeObject.set("text", "01");
-          }
-          if (measure === "date-day-full") {
-            activeObject.set("text", "Monday");
-          }
-          if (measure === "date-day-short") {
-            activeObject.set("text", "Mon");
-          }
-          if (measure === "date-year-short") {
-            activeObject.set("text", "25");
-          }
-          if (measure === "date-year-full") {
-            activeObject.set("text", "2025");
-          }
-          // CPU =============================================================================
-          if (measure === "cpu-average") {
-            activeObject.set("text", "69%");
-          }
-          if (measure === "cpu-core-1") {
-            activeObject.set("text", "10%");
-          }
-          if (measure === "cpu-core-2") {
-            activeObject.set("text", "20%");
-          }
-          if (measure === "cpu-core-3") {
-            activeObject.set("text", "30%");
-          }
-          if (measure === "cpu-core-4") {
-            activeObject.set("text", "40%");
-          }
-          if (measure === "cpu-core-5") {
-            activeObject.set("text", "50%");
-          }
-          if (measure === "cpu-core-6") {
-            activeObject.set("text", "60%");
-          }
-          if (measure === "cpu-core-7") {
-            activeObject.set("text", "70%");
-          }
-          if (measure === "cpu-core-8") {
-            activeObject.set("text", "80%");
-          }
-          // DISK ==============================================================================
-          if (measure === "disk-c-label") {
-            activeObject.set("text", "Windows");
-          }
-          if (measure === "disk-c-total-space") {
-            activeObject.set("text", "123456789 B");
-          }
-          if (measure === "disk-c-free-space") {
-            activeObject.set("text", "123456789 B");
-          }
-          if (measure === "disk-c-used-space") {
-            activeObject.set("text", "123456789 B");
-          }
-          // RAM =============================================================================
-
-          this.canvas.renderAll(); // Re-render the canvas to reflect changes
-        }
-      }
-      // if (activeObject) {
-      //   activeObject.set('fontFamily', measure); // Update the font
-      //   this.canvas.renderAll(); // Re-render the canvas to reflect changes
-      // }
-    }
-  }
-
-  async addImageLayer(x: number, y: number) {
-    if (this.canvas) {
-      // Open a file dialog to select an image
-      // const selectedFile = await open({
-      //     title: 'Select an Image',
-      //     filters: [
-      //         {
-      //             name: 'Images',
-      //             extensions: ['png'],
-      //         },
-      //     ],
-      // });
-
-      const resPath = await resourceDir();
-      const sourcePath = await join(
-        resPath,
-        "_up_/public/images/image-placeholder.png",
-      );
-
-      // Check if a file was selected
-      if (sourcePath) {
-        // Convert to the appropriate format (string if selectedFile is a File)
-        // const sourcePath = await join(selectedFile as string);
-        const assetUrl = convertFileSrc(sourcePath);
-
-        // Use fromURL correctly with await
-        try {
-          const img: FabricImage = await FabricImage.fromURL(assetUrl, {
-            crossOrigin: "anonymous",
-          });
-          img.set({
-            left: x,
-            top: y,
-            outerHeight: img.height,
-            outerWidth: img.width,
-            scaleX: 1,
-            scaleY: 1,
-            originX: "center",
-            originY: "center",
-            hasControls: false,
-          });
-          this.addLayer(LayerType.IMAGE, img, sourcePath);
-        } catch (error) {
-          console.error("Error loading image:", error);
-        }
-      }
-    } else {
-      return null;
-    }
-  }
-
-  async addRotatorLayer(x: number, y: number) {
-    if (this.canvas) {
-      const resPath = await resourceDir();
-      const source = await join(resPath, "_up_/public/images/Needle.png");
-      const backgroundSourcePath = await join(
-        resPath,
-        "_up_/public/images/RotatorBackground2.png",
-      );
-      const assetUrl = convertFileSrc(source);
-      const backgroundAssetUrl = convertFileSrc(backgroundSourcePath);
-
-      // Use fromURL correctly with await
-      try {
-        const backgroundImg: FabricImage = await FabricImage.fromURL(
-          backgroundAssetUrl,
-          { crossOrigin: "anonymous" },
-        );
-        backgroundImg.set({
-          left: x,
-          top: y,
-          outerHeight: backgroundImg.height,
-          outerWidth: backgroundImg.width,
-          scaleX: 1,
-          scaleY: 1,
-          originX: "center",
-          originY: "center",
-          hasControls: false,
-        });
-        this.addLayer(LayerType.IMAGE, backgroundImg, backgroundSourcePath);
-        const img: FabricImage = await FabricImage.fromURL(assetUrl, {
-          crossOrigin: "anonymous",
-        });
-        img.set({
-          left: x,
-          top: y,
-          outerHeight: img.height,
-          outerWidth: img.width,
-          originX: "center",
-          originY: "center",
-          centeredScaling: true,
-          centeredRotation: true,
-          angle: 0,
-          scaleX: 1,
-          scaleY: 1,
-          hasControls: false,
-        });
-        const rangeIndicator = new Circle({
-          radius: 40,
-          originX: "center",
-          originY: "center",
-          centeredScaling: true,
-          centeredRotation: true,
-          left: x,
-          top: y,
-          angle: -90,
-          startAngle: 0,
-          endAngle: 90,
-          stroke: "#0F0",
-          opacity: 0.5,
-          strokeWidth: 25,
-          fill: "",
-        });
-        const indLine = new Line([x, y, x + 50, y], {
-          stroke: "#000",
-          strokeWidth: 2,
-          opacity: 0,
-          hasControls: false,
-        });
-        const pivotPoint = new Circle({
-          radius: 5,
-          originX: "center",
-          originY: "center",
-          centeredScaling: true,
-          centeredRotation: true,
-          fill: "#FF0000",
-          opacity: 0.5,
-          left: x,
-          top: y,
-          hasControls: false,
-        });
-        const UIElements = new Group([pivotPoint, rangeIndicator, indLine], {
-          visible: true,
-          hasControls: false,
-          interactive: false,
-          selectable: false,
-          perPixelTargetFind: true,
-          originX: "center",
-          originY: "center",
-          centeredScaling: true,
-          centeredRotation: true,
-        });
-
-        // set the UIElements visible
-
-        // add layerProperties
-        const layerProperties: LayerProperties[] = [
-          {
-            property: "offsetX",
-            value: "0",
-          },
-          {
-            property: "offsetY",
-            value: "0",
-          },
-          {
-            property: "startAngle",
-            value: "0",
-          },
-          {
-            property: "rotationAngle",
-            value: "90",
-          },
-        ];
-        this.addLayer(
-          LayerType.ROTATOR,
-          img,
-          source,
-          UIElements,
-          layerProperties,
-        );
-      } catch (error) {
-        console.error("Error loading image:", error);
-      }
-    } else {
-      return null;
-    }
-  }
-
-  async addBarLayer(x: number, y: number) {
-    if (this.canvas) {
-      try {
-        // Fabric 7 defaults to a center origin. The bar must be anchored at
-        // its top-left: the foreground fills from the left edge of the
-        // background, and the exporter reads the group's left/top as X/Y.
-        const background = new Rect({
-          left: x,
-          top: y,
-          originX: "left",
-          originY: "top",
-          width: 200,
-          height: 50,
-          fill: "#000000",
-          hasControls: false,
-        });
-        const foreground = new Rect({
-          left: x,
-          top: y,
-          originX: "left",
-          originY: "top",
-          width: 150,
-          height: 50,
-          fill: "#FFA500",
-          hasControls: false,
-        });
-        const bar = new Group([background, foreground], {
-          originX: "left",
-          originY: "top",
-          centeredScaling: true,
-          centeredRotation: true,
-          hasControls: false,
-          perPixelTargetFind: true,
-        });
-        // const layerProperties: LayerProperties[] = [
-        //   {
-        //     property: "barOrientation",
-        //     value: 'horizontal'
-        //   },
-        //   {
-        //     property: "flip",
-        //     value: '0'
-        //   }
-        // ];
-        this.addLayer(LayerType.BAR, bar);
-      } catch (error) {
-        console.error("Error loading image:", error);
-      }
-    }
-  }
-
-  subscribeToLayerChanges(listener: () => void) {
-    this.listeners.push(listener);
-  }
-
-  unsubscribeFromLayerChanges(listener: () => void) {
-    this.listeners = this.listeners.filter((l) => l !== listener);
-  }
-
-  private notifyListeners() {
-    this.listeners.forEach((listener) => listener());
-  }
-
-  // Notify subscribers of layer changes
-  private notifyLayerChange() {
-    this.listeners.forEach((listener) => listener());
-  }
-
-  // Add shape layer
-  addShapeLayer(
-    type: ShapeSubType = "rect",
-    options: Partial<FabricObjectProps> = {},
-  ) {
-    if (this.canvas) {
-      let shapeObject: FabricObject;
-      const defaultProps = {
-        hasControls: true,
-        strokeUniform: true,
-      };
-
-      switch (type) {
-        case "rect":
-          shapeObject = new Rect({
-            width: 100,
-            height: 100,
-            fill: "#4A90D9",
-            stroke: "#2C5F8A",
-            strokeWidth: 2,
-            rx: 0,
-            ry: 0,
-            ...defaultProps,
-            ...options,
-          });
-          break;
-        case "circle":
-          shapeObject = new Circle({
-            radius: 50,
-            fill: "#50B86C",
-            stroke: "#2D7A42",
-            strokeWidth: 2,
-            ...defaultProps,
-            ...options,
-          });
-          break;
-        case "triangle":
-          shapeObject = new Triangle({
-            width: 100,
-            height: 100,
-            fill: "#E05D5D",
-            stroke: "#9B2C2C",
-            strokeWidth: 2,
-            ...defaultProps,
-            ...options,
-          });
-          break;
-        case "line":
-          shapeObject = new Line([0, 0, 150, 0], {
-            stroke: "#333333",
-            strokeWidth: 3,
-            left: options.left || 100,
-            top: options.top || 100,
-            ...defaultProps,
-          });
-          break;
-        default:
-          shapeObject = new Rect({
-            width: 100,
-            height: 100,
-            fill: "#4A90D9",
-            stroke: "#2C5F8A",
-            strokeWidth: 2,
-            ...defaultProps,
-            ...options,
-          });
-      }
-
-      // Store the shape sub-type in properties
-      const shapeProperties: LayerProperties[] = [
-        { property: "shapeType", value: type },
-      ];
-
-      this.addLayer(
-        LayerType.SHAPE,
-        shapeObject,
-        "",
-        new Group(),
-        shapeProperties,
-      );
-    }
-  }
-
-  // Add image layer
-  //   addImageLayer(imageSource: string): Promise<LayerConfig> {
-  //     return new Promise((resolve, reject) => {
-  //       fabric.Image.fromURL(imageSource, (img) => {
-  //         img.set({
-  //           left: 100,
-  //           top: 100,
-  //           scaleX: 0.5,
-  //           scaleY: 0.5
-  //         });
-
-  //         const layer = this.addLayer(LayerType.IMAGE, img);
-  //         resolve(layer);
-  //       }, (error) => {
-  //         console.error('Error loading image:', error);
-  //         reject(error);
-  //       });
-  //     });
-  //   }
-
-  // Remove a layer by ID
-  removeLayer(layerId: string): void {
-    if (this.canvas) {
-      const layerIndex = this.layers.findIndex((layer) => layer.id === layerId);
-
-      if (layerIndex !== -1) {
-        const layer = this.layers[layerIndex];
-
-        // Remove from canvas
-        this.canvas.remove(layer.fabricObject);
-        this.canvas.remove(layer.UIElements);
-
-        // Remove from layers array
-        this.layers.splice(layerIndex, 1);
-
-        // Render canvas
-        this.canvas.renderAll();
-        this.notifyLayerChange();
-      }
-    }
-  }
-
-  // Layers behind the current canvas selection (one object or a multi-selection)
-  public getSelectedLayers(): LayerConfig[] {
-    const active = this.canvas?.getActiveObjects() ?? [];
-    return this.layers.filter((layer) => active.includes(layer.fabricObject));
-  }
-
-  public removeSelectedLayers(): void {
-    const selected = this.getSelectedLayers();
-    if (!this.canvas || selected.length === 0) return;
-    // Drop the selection first so grouped objects go back to canvas coordinates
-    this.canvas.discardActiveObject();
-    selected.forEach((layer) => this.removeLayer(layer.id));
-  }
-
-  // Move the selected layers by (dx, dy) canvas pixels
-  public nudgeSelectedLayers(dx: number, dy: number): void {
-    const canvas = this.canvas;
-    const active = canvas?.getActiveObject();
-    const selected = this.getSelectedLayers();
-    if (!canvas || !active || selected.length === 0) return;
-
-    active.set({ left: active.left + dx, top: active.top + dy });
-    active.setCoords();
-    selected.forEach(({ UIElements }) => {
-      UIElements.set({ left: UIElements.left + dx, top: UIElements.top + dy });
-      UIElements.setCoords();
-    });
-    canvas.renderAll();
-    // Property panels refresh on object:modified
-    canvas.fire("object:modified", { target: active } as never);
-  }
-
-  public getSelectedLayerId(): string | null {
-    const activeObject = this.canvas?.getActiveObject();
-    const layer = this.layers.find(
-      (layer) => layer.fabricObject === activeObject,
-    );
-    return layer?.id ?? null;
-  }
-
-  // Method to move a layer in the layers array
-  public moveLayer(layerId: string, direction: "up" | "down") {
-    const layerIndex = this.layers.findIndex((layer) => layer.id === layerId);
-    if (layerIndex === -1) return; // Layer not found
-
-    if (direction === "up" && layerIndex > 0) {
-      // Move layer up
-      const newOrder = arrayMove(this.layers, layerIndex, layerIndex - 1);
-      this.layers = newOrder;
-    } else if (direction === "down" && layerIndex < this.layers.length - 1) {
-      // Move layer down
-      const newOrder = arrayMove(this.layers, layerIndex, layerIndex + 1);
-      this.layers = newOrder;
-    }
-
-    this.updateCanvasLayerOrder();
-    // Notify any subscribers that layers have changed
+  /** Put a new layer on top and select it. */
+  private addLayer(meter: Meter, imageSrc = "") {
+    const type = meter.type as LayerType;
+    this.layerCounts[type] += 1;
+    const layer: LayerConfig = {
+      id: newLayerId(),
+      type,
+      name: `${typeLabel(meter)}${this.layerCounts[type]}`,
+      visible: true,
+      locked: false,
+      measure: DEFAULT_MEASURES[type] ?? "",
+      imageSrc,
+      meter,
+    };
+    this.layers = [...this.layers, layer];
+    this.selectedIds = [layer.id];
     this.notifyLayerChange();
   }
 
-  // Select a layer by ID
-  public selectLayer(layerId: string): void {
-    if (this.canvas) {
-      const layer = this.layers.find((l) => l.id === layerId);
+  async addTextLayer(text: string, x: number, y: number) {
+    const font = await defaultTextFont();
+    await SingleFontLoad(font);
+    this.addLayer(newText(x, y, text, font));
+  }
 
-      if (layer) {
-        // Deselect all objects
-        this.canvas.discardActiveObject();
-
-        // Select the specific object
-        this.canvas.setActiveObject(layer.fabricObject);
-
-        this.canvas.renderAll();
-      }
+  /** Add an image layer; without `source`, the placeholder image. */
+  async addImageLayer(x: number, y: number, source?: string) {
+    try {
+      const imageSrc =
+        source ?? (await platform.bundledImage("image-placeholder.png"));
+      const image = await loadImage(imageSrc);
+      this.addLayer(newImage({ x, y }, naturalSize(image)), imageSrc);
+    } catch (error) {
+      console.error("Error loading image:", error);
     }
   }
 
-  // Accepts reordered layers array and updates the internal layers order
-  public reorderLayers(newOrder: string[]): void {
-    this.layers = newOrder.map((id) =>
-      this.layers.find((layer) => layer.id === id)!,
+  /** Add a rotator and, below it, an image layer with a dial. */
+  async addRotatorLayer(x: number, y: number) {
+    try {
+      const [needleSrc, dialSrc] = await Promise.all(
+        ["Needle.png", "RotatorBackground2.png"].map((name) =>
+          platform.bundledImage(name),
+        ),
+      );
+      const [needle, dial] = await Promise.all([
+        loadImage(needleSrc),
+        loadImage(dialSrc),
+      ]);
+      this.addLayer(newImage({ x, y }, naturalSize(dial)), dialSrc);
+      this.addLayer(newRotator({ x, y }, naturalSize(needle)), needleSrc);
+    } catch (error) {
+      console.error("Error loading image:", error);
+    }
+  }
+
+  addBarLayer(x: number, y: number) {
+    this.addLayer(newBar(x, y));
+  }
+
+  addShapeLayer(shape: ShapeSubType, x: number, y: number) {
+    this.addLayer(newShape(shape, { x, y }));
+  }
+
+  // Changing =================================================================
+
+  public getLayer(id: string | undefined) {
+    return this.layers.find((layer) => layer.id === id);
+  }
+
+  private updateLayer(id: string, change: Partial<LayerConfig>) {
+    this.layers = this.layers.map((layer) =>
+      layer.id === id ? { ...layer, ...change } : layer,
     );
-    this.notifyLayerChange(); // Notify subscribers about the updated order
+    this.changes.emit();
   }
 
-  // Toggle layer visibility
-  toggleLayerVisibility(layerId: string): void {
-    if (this.canvas) {
-      const layer = this.layers.find((l) => l.id === layerId);
+  /** Change some of a layer's data. `values` must fit its meter type. */
+  public updateMeter(id: string, values: Partial<Meter>) {
+    const layer = this.getLayer(id);
+    if (!layer) return;
+    this.updateLayer(id, { meter: { ...layer.meter, ...values } as Meter });
+  }
 
-      if (layer) {
-        layer.visible = !layer.visible;
-        layer.fabricObject.set("visible", layer.visible);
-        this.canvas.renderAll();
-      }
+  public updateSkin(values: Partial<Skin>) {
+    this.skin = { ...this.skin, ...values };
+    this.changes.emit();
+  }
+
+  public setMeasure(id: string, measure: string) {
+    const layer = this.getLayer(id);
+    if (!layer) return;
+    const text = sampleText(measure);
+    const meter =
+      layer.meter.type === "text" && text !== undefined
+        ? { ...layer.meter, text }
+        : layer.meter;
+    this.updateLayer(id, { measure, meter });
+  }
+
+  /** Change the picture of the selected image or rotator layer. */
+  public async updateImageForSelectedLayer(imageSrc: string) {
+    const [id] = this.selectedIds;
+    const image = await loadImage(imageSrc);
+    const layer = this.getLayer(id);
+    if (!layer) return;
+    const { width, height } = naturalSize(image);
+    const { meter } = layer;
+    if (meter.type === "rotator") {
+      const values = { w: width, h: height, offsetX: 0, offsetY: 0 };
+      const at = keepMiddle(meter, width, height);
+      this.updateLayer(id, { imageSrc, meter: { ...meter, ...values, ...at } });
+    } else if (meter.type === "image") {
+      // Keep the scale the old picture was shown at.
+      const old = getImage(layer.imageSrc);
+      const shown = old && shownSize(meter, naturalSize(old));
+      const w = width * (shown ? meter.w / shown.width : 1);
+      const h = height * (shown ? meter.h / shown.height : 1);
+      const values = { w, h, cropX: 0, cropY: 0, cropW: 0, cropH: 0 };
+      const at = keepMiddle(meter, w, h);
+      this.updateLayer(id, { imageSrc, meter: { ...meter, ...values, ...at } });
+    }
+    // An undo step: picking a file ends with no pointer or key event here.
+    this.listChanges.emit();
+  }
+
+  public nudgeSelectedLayers(dx: number, dy: number): void {
+    for (const { id, meter, locked } of this.getSelectedLayers()) {
+      if (locked) continue;
+      this.updateMeter(id, { x: meter.x + dx, y: meter.y + dy });
     }
   }
 
-  // Lock/unlock layer
-  toggleLayerLock(layerId: string): void {
-    if (this.canvas) {
-      const layer = this.layers.find((l) => l.id === layerId);
-
-      if (layer) {
-        layer.locked = !layer.locked;
-        layer.fabricObject.set("selectable", !layer.locked);
-        this.canvas.renderAll();
-      }
-    }
+  removeLayer(id: string): void {
+    this.removeLayers([id]);
   }
 
-  public updateCanvasLayerOrder(): void {
-    const selected = this.canvas?.getActiveObject();
-    if (this.canvas) {
-      // Remove all objects
-      this.canvas.getObjects().forEach((obj) => {
-        if (this.canvas) {
-          this.canvas.remove(obj);
-        }
-      });
+  /** Locked layers stay; their delete button in the layer list still works. */
+  public removeSelectedLayers(): void {
+    const unlocked = this.getSelectedLayers().filter((l) => !l.locked);
+    this.removeLayers(unlocked.map((l) => l.id));
+  }
 
-      // Re-add in the correct order
-      this.layers.forEach((layer) => {
-        if (this.canvas) {
-          this.canvas.add(layer.fabricObject);
-        }
-      });
+  private removeLayers(ids: readonly string[]) {
+    this.layers = this.layers.filter((layer) => !ids.includes(layer.id));
+    this.selectedIds = this.selectedIds.filter((id) => !ids.includes(id));
+    this.notifyLayerChange();
+  }
 
-      if (this.skinBackground) {
-        this.canvas.add(this.skinBackground);
-        this.canvas.sendObjectToBack(this.skinBackground);
-      }
+  public moveLayer(id: string, direction: "up" | "down") {
+    const from = this.layers.findIndex((layer) => layer.id === id);
+    const to = from + (direction === "up" ? -1 : 1);
+    if (from === -1 || to < 0 || to >= this.layers.length) return;
+    this.layers = arrayMove(this.layers, from, to);
+    this.notifyLayerChange();
+  }
 
-      if (selected) {
-        this.canvas.setActiveObject(selected);
-      }
-      this.canvas.renderAll();
-    } else {
-      console.warn("Canvas is not set. Unable to update layer order.");
+  /** Set the order of all layers, bottom to top. */
+  public reorderLayers(ids: string[]): void {
+    this.layers = ids.flatMap((id) => this.getLayer(id) ?? []);
+    this.notifyLayerChange();
+  }
+
+  /** An empty name keeps the old one. */
+  public renameLayer(id: string, name: string): void {
+    const trimmed = name.trim();
+    if (trimmed) this.updateLayer(id, { name: trimmed });
+  }
+
+  /** Copy layers, each right above its original, and select the copies. */
+  public duplicateLayers(ids: readonly string[]): void {
+    const names = this.layers.map((layer) => layer.name);
+    const copies: string[] = [];
+    this.layers = this.layers.flatMap((layer) => {
+      if (!ids.includes(layer.id)) return [layer];
+      const { meter, type } = layer;
+      let name: string;
+      if (automaticNumber(layer.name, meter) !== null) {
+        this.layerCounts[type] += 1;
+        name = `${typeLabel(meter)}${this.layerCounts[type]}`;
+      } else name = copyName(layer.name, names);
+      names.push(name);
+      const copy: LayerConfig = {
+        ...layer,
+        id: newLayerId(),
+        name,
+        visible: true,
+        locked: false,
+        meter: { ...meter, x: meter.x + 10, y: meter.y + 10 },
+      };
+      copies.push(copy.id);
+      return [layer, copy];
+    });
+    if (copies.length === 0) return;
+    this.selectedIds = copies;
+    this.notifyLayerChange();
+  }
+
+  toggleLayerVisibility(id: string): void {
+    const layer = this.getLayer(id);
+    if (layer) this.updateLayer(id, { visible: !layer.visible });
+  }
+
+  toggleLayerLock(id: string): void {
+    if (id === this.croppingId) this.croppingId = null;
+    const layer = this.getLayer(id);
+    if (layer) this.updateLayer(id, { locked: !layer.locked });
+  }
+
+  // Selection ================================================================
+
+  public select(ids: readonly string[]) {
+    if (
+      ids.length === this.selectedIds.length &&
+      ids.every((id, i) => id === this.selectedIds[i])
+    ) {
+      return;
     }
+    this.selectedIds = [...ids];
+    this.croppingId = null;
+    this.changes.emit();
+  }
+
+  private croppingId: string | null = null;
+
+  /** The selected image layer while its crop is being edited on the canvas. */
+  public getCroppingLayer(): LayerConfig | null {
+    const layer = this.getSelectedLayer();
+    return layer && layer.id === this.croppingId ? layer : null;
+  }
+
+  /** Start or stop editing the crop of the selected image layer. */
+  public setCropping(on: boolean) {
+    const layer = this.getSelectedLayer();
+    const canCrop = layer?.type === LayerType.IMAGE && !layer.locked;
+    const id = on && canCrop ? layer.id : null;
+    if (id === this.croppingId) return;
+    this.croppingId = id;
+    this.changes.emit();
+  }
+
+  public selectLayer(id: string): void {
+    this.select([id]);
+  }
+
+  public getSelectedLayers(): LayerConfig[] {
+    return this.layers.filter((layer) => this.selectedIds.includes(layer.id));
+  }
+
+  /** The selected layer if exactly one is selected. */
+  public getSelectedLayer(): LayerConfig | null {
+    if (this.selectedIds.length !== 1) return null;
+    return this.getLayer(this.selectedIds[0]) ?? null;
   }
 
   // Project save/load ========================================================
 
-  /** JSON of the last saved/loaded state; null until the first baseline. */
-  private savedSnapshot: string | null = null;
+  /** JSON of the last saved/loaded state. */
+  private savedSnapshot: string = JSON.stringify(this.getProjectSnapshot());
 
-  /** Called when the editor starts a new project or opens one (not on undo). */
-  private projectResetListeners: (() => void)[] = [];
+  /** The empty project the editor starts with, for "New Project". */
+  public readonly blankProject: ProjectFile = this.getProjectSnapshot();
 
-  public subscribeToProjectReset(listener: () => void) {
-    this.projectResetListeners.push(listener);
-  }
-
-  private notifyProjectReset() {
-    this.projectResetListeners.forEach((listener) => listener());
-  }
-
-  /** Serialize the whole editor state (see ProjectSerializer). */
   public getProjectSnapshot(): ProjectFile {
-    const canvas = this.canvas;
-    const active = canvas?.getActiveObject();
-    // Objects inside a multi-selection report coordinates relative to it, so
-    // dissolve it while serializing and select the same objects again after.
-    if (canvas && active instanceof ActiveSelection) {
-      const objects = active.getObjects();
-      canvas.discardActiveObject();
-      const snapshot = this.serializeState();
-      canvas.setActiveObject(new ActiveSelection(objects, { canvas }));
-      canvas.requestRenderAll();
-      return snapshot;
-    }
-    return this.serializeState();
-  }
-
-  private serializeState(): ProjectFile {
-    return serializeProject({
-      layers: this.layers,
-      background: this.skinBackground as Group | null,
-    });
+    return serializeProject({ layers: this.layers, skin: this.skin });
   }
 
   /** Record the current (or given) state as saved. */
@@ -996,155 +381,101 @@ class LayerManager {
     this.savedSnapshot = JSON.stringify(snapshot);
   }
 
-  /**
-   * True if the editor state differs from the last save/load. Compares full
-   * snapshots, so edits made directly on Fabric objects by the property panels
-   * count too, and undoing a change by hand clears it.
-   */
+  /** True if the project differs from the last save/load. */
   public hasUnsavedChanges(): boolean {
-    if (this.savedSnapshot === null) return this.layers.length > 0;
-    return JSON.stringify(this.getProjectSnapshot()) !== this.savedSnapshot;
+    return !this.isSavedState(JSON.stringify(this.getProjectSnapshot()));
   }
 
-  /** Remove every layer (the skin background stays). */
-  public clearLayers() {
-    if (!this.canvas) return;
-    this.canvas.discardActiveObject();
-    for (const layer of this.layers) {
-      this.canvas.remove(layer.fabricObject);
-      this.canvas.remove(layer.UIElements);
-    }
-    this.layers = [];
-    for (const type of Object.values(LayerType)) this.layerCounts[type] = 0;
-    this.canvas.requestRenderAll();
-    this.notifyListeners();
+  /** True if `json` (of a project snapshot) is the last saved/loaded state. */
+  public isSavedState(json: string): boolean {
+    return json === this.savedSnapshot;
   }
 
-  /**
-   * Replace the current project. All objects are rebuilt before anything is
-   * cleared, so a project that fails to load leaves the canvas as it was.
-   */
+  /** Replace the current project. */
   public async loadProject(
     project: ProjectFile,
-    // Undo/redo restore a state of the same project: keep the saved baseline
-    // (so unsaved-changes checks stay right) and the undo history.
-    { isUndoStep = false }: { isUndoStep?: boolean } = {},
+    {
+      // Undo/redo restore a state of the same project: keep the saved baseline
+      // (so unsaved-changes checks stay right), the history and the selection.
+      isUndoStep = false,
+      // The project isn't in a file as it is now (e.g. restored autosave):
+      // it counts as unsaved until the next save.
+      unsaved = false,
+    }: { isUndoStep?: boolean; unsaved?: boolean } = {},
   ) {
-    const canvas = this.canvas;
-    if (!canvas) throw new Error("The canvas is not ready yet.");
+    await Promise.all([
+      ...projectFontFamilies(project).map((font) => SingleFontLoad(font)),
+      ...project.layers.map(async ({ imageSrc, meter }) => {
+        if (meter.type !== "image" && meter.type !== "rotator") return;
+        // For a stand-in; a cropped picture was at least this large.
+        const size =
+          meter.type === "image" && isCropped(meter)
+            ? {
+                width: meter.cropX + meter.cropW,
+                height: meter.cropY + meter.cropH,
+              }
+            : { width: meter.w, height: meter.h };
+        // A missing picture shows as an outline; its path is kept.
+        await loadImage(imageSrc, size).catch((error) =>
+          console.warn(`Could not load the image ${imageSrc}:`, error),
+        );
+      }),
+    ]);
 
-    // Load custom fonts first so text is measured with the right font.
-    for (const family of projectFontFamilies(project)) {
-      await SingleFontLoad(family);
-    }
-
-    const { background, layers } = await restoreProject<FabricObject>(project, {
-      toAssetUrl: (path) => convertFileSrc(path),
-      reviveObject: async (data) => {
-        const [object] = await util.enlivenObjects<FabricObject>([data]);
-        return object;
-      },
-    });
-
-    this.clearLayers();
-    if (background) this.applySkinBackground(background);
-
-    for (const layer of layers) {
-      this.addLayer(
-        layer.type,
-        layer.fabricObject,
-        layer.imageSrc,
-        layer.UIElements ?? new Group(),
-        layer.properties,
-        {
-          id: layer.id,
-          name: layer.name,
-          visible: layer.visible,
-          locked: layer.locked,
-          measure: layer.measure,
-          fontName: layer.fontName,
-          select: false,
-        },
-      );
-      layer.fabricObject.setCoords();
-    }
+    const { layers, skin } = serializeProject(project); // Detached copy.
+    this.layers = layers.map(withCurrentSample);
+    this.skin = skin;
+    this.selectedIds = isUndoStep
+      ? this.selectedIds.filter((id) => this.getLayer(id))
+      : [];
     this.syncLayerCounts();
-
-    canvas.discardActiveObject();
-    canvas.requestRenderAll();
-    this.notifyListeners();
+    this.notifyLayerChange();
     if (!isUndoStep) {
-      this.markSaved();
-      this.notifyProjectReset();
+      if (unsaved) this.savedSnapshot = "";
+      else this.markSaved();
+      this.projectResets.emit();
     }
   }
 
-  private applySkinBackground(bg: SavedBackground) {
-    const group = this.skinBackground as Group | null;
-    const rect = group?._objects[0] as Rect | undefined;
-    if (!group || !rect) return;
-    // Same steps as SkinProperties: resize the rect, then the group.
-    rect.set({
-      width: bg.rectWidth,
-      height: bg.rectHeight,
-      left: 0,
-      top: 0,
-      fill: bg.fill,
-    });
-    group.set({
-      left: bg.left,
-      top: bg.top,
-      width: bg.width,
-      height: bg.height,
-    });
-    rect.setCoords();
-    group.setCoords();
+  private zeroCounts(): Record<LayerType, number> {
+    return { text: 0, shape: 0, image: 0, rotator: 0, bar: 0 };
   }
 
   // Continue numbering after the highest loaded name, e.g. "Text3" -> Text4.
   private syncLayerCounts() {
-    for (const type of Object.values(LayerType)) this.layerCounts[type] = 0;
+    this.layerCounts = this.zeroCounts();
     for (const layer of this.layers) {
-      const n = Number(layer.name.match(/(\d+)$/)?.[1] ?? 0);
+      const n = automaticNumber(layer.name, layer.meter) ?? 0;
       this.layerCounts[layer.type] = Math.max(this.layerCounts[layer.type], n);
     }
   }
 
-  // Generate unique ID for layers
-  private generateUniqueId(): string {
-    return `layer_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  }
-
-  // Generate default layer name
-  private generateLayerName(type: LayerType): string {
-    this.layerCounts[type] += 1;
-    let label: string;
-    if (type === LayerType.SHAPE) {
-      const subTypeLabels: Record<ShapeSubType, string> = {
-        rect: "Rectangle",
-        circle: "Circle",
-        triangle: "Triangle",
-        line: "Line",
-      };
-      label = subTypeLabels[this.shapeSubType] || "Shape";
-    } else {
-      const typeLabels = {
-        [LayerType.TEXT]: "Text",
-        [LayerType.SHAPE]: "Shape",
-        [LayerType.IMAGE]: "Image",
-        [LayerType.ROTATOR]: "Rotator",
-        [LayerType.BAR]: "Bar",
-      };
-      label = typeLabels[type];
-    }
-
-    return `${label}${this.layerCounts[type]}`;
-  }
-
-  // Get all layers
+  /** A copy of the layer list, bottom to top. */
   getLayers(): LayerConfig[] {
     return [...this.layers];
   }
 }
+
+/** Older projects may hold another sample text for a measure. */
+function withCurrentSample(layer: LayerConfig): LayerConfig {
+  const text = sampleText(layer.measure);
+  if (layer.meter.type !== "text" || !text || layer.measure === "custom-text") {
+    return layer;
+  }
+  return { ...layer, meter: { ...layer.meter, text } };
+}
+
+const newLayerId = () =>
+  `layer_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+
+/** Position that keeps the middle of a box where it is at a new size. */
+const keepMiddle = (
+  box: { x: number; y: number; w: number; h: number },
+  w: number,
+  h: number,
+) => ({
+  x: Math.round(box.x + (box.w - w) / 2),
+  y: Math.round(box.y + (box.h - h) / 2),
+});
 
 export const layerManager = LayerManager.getInstance();

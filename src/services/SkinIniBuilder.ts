@@ -1,12 +1,20 @@
 // SkinIniBuilder.ts
 // Pure Rainmeter INI generation: no Tauri or filesystem access, so it can be unit-tested.
-import type { Group, IText, Line, Rect, TFiller } from "fabric";
+import type { Meter } from "@/meters";
+import type { BarMeter } from "@/meters/bar";
+import { rainmeterColor } from "@/meters/color";
+import { boxCenter } from "@/meters/frame";
+import { ImageMeter, isCropped } from "@/meters/image";
+import { pivot, RotatorMeter } from "@/meters/rotator";
+import type { ShapeMeter } from "@/meters/shape";
+import type { TextMeter } from "@/meters/text";
 import {
   findBarMeasure,
   findRotatorMeasure,
   findTextMeasure,
   MeasureSection,
 } from "./measures";
+import { createSectionNamer } from "./layerNames";
 
 // Types for Rainmeter Skin Components
 interface RainmeterMetadata {
@@ -48,7 +56,7 @@ interface RainmeterMeter {
   measureName6?: string;
   measureName7?: string;
   measureName8?: string;
-  options: Record<string, string | TFiller>;
+  options: Record<string, string>;
 }
 
 interface RainmeterSkinLayer {
@@ -185,29 +193,6 @@ AccurateText=1
   }
 }
 
-function getRotatedBounds(
-  width: number,
-  height: number,
-  angleInDegrees: number,
-) {
-  // Convert angle to radians
-  const angle = Math.abs((angleInDegrees * Math.PI) / 180);
-
-  // Calculate the bounds of the rotated rectangle
-  const absCos = Math.abs(Math.cos(angle));
-  const absSin = Math.abs(Math.sin(angle));
-
-  // Calculate the dimensions of the bounding box
-  const boundWidth = width * absCos + height * absSin;
-  const boundHeight = width * absSin + height * absCos;
-
-  return {
-    width: boundWidth,
-    height: boundHeight,
-    scale: Math.min(width / boundWidth, height / boundHeight),
-  };
-}
-
 export interface SkinMetadata {
   name: string;
   author: string;
@@ -224,23 +209,14 @@ export interface ExportFont {
   path: string;
 }
 
-/** The subset of LayerManager's LayerConfig that the exporter reads. */
+/** The part of a layer that the exporter reads. */
 export interface ExportLayer {
   name: string;
-  type: string;
   measure: string;
   imageSrc: string;
-  properties: { property: string; value: string }[];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  fabricObject: any;
-}
-
-/** Position and size of the skin background group on the canvas. */
-export interface SkinBackgroundBounds {
-  left?: number;
-  top?: number;
-  width?: number;
-  height?: number;
+  meter: Meter;
+  /** Hidden layers aren't exported. Default true. */
+  visible?: boolean;
 }
 
 export interface SkinIniResult {
@@ -251,463 +227,263 @@ export interface SkinIniResult {
   imagesToCopy: string[];
 }
 
+// Lengths are written so that they grow with the skin's Scale variable.
+const scaled = (value: number) => `(${tidy(value)} * #Scale#)`;
+
+/** Rainmeter cuts fractions off meter positions and sizes: round them. */
+const scaledInt = (value: number) => scaled(Math.round(value));
+
+/** At most 4 decimals, and no "-0". */
+const tidy = (value: number) => Math.round(value * 1e4) / 1e4 + 0;
+
+const radians = (degrees: number) => String((degrees * Math.PI) / 180);
+
+/** FontFace and StringStyle of a full font name like "Nestor Bold Italic". */
+function fontOptions(name: string, font: ExportFont | undefined) {
+  if (font) {
+    const subfamily = font.subfamily.toLowerCase();
+    const style =
+      (subfamily.includes("bold") ? "bold" : "") +
+      (subfamily.includes("italic") ? "italic" : "");
+    return {
+      FontFace: font.familyName || name,
+      StringStyle: style || "normal",
+    };
+  }
+  // Not one of our fonts: a Windows font, whose name may end in its style.
+  const words: string[] = name.match(/ (Bold|Italic|Regular)\b/g) ?? [];
+  const style = ["Bold", "Italic"].filter((w) => words.includes(` ${w}`));
+  return {
+    FontFace: words.reduce((face, word) => face.replace(word, ""), name),
+    StringStyle: style.join("").toLowerCase() || "normal",
+  };
+}
+
+const STRING_ALIGN = { left: "Left", center: "Center", right: "Right" };
+
+const textOptions = (m: TextMeter, font: ExportFont | undefined) => {
+  const { FontFace, StringStyle } = fontOptions(m.font, font);
+  return {
+    FontFace,
+    FontSize: scaled(m.fontSize * 0.75), // px to pt
+    FontColor: rainmeterColor(m.color, m.opacity),
+    StringStyle,
+    X: scaledInt(m.x),
+    Y: scaledInt(m.y),
+    ...(m.align === "left" ? {} : { StringAlign: STRING_ALIGN[m.align] }),
+    Angle: radians(m.angle),
+    AntiAlias: "1",
+  };
+};
+
+/**
+ * Turned images use TransformationMatrix, which turns around the skin's corner
+ * and then moves the picture back. ImageRotate would turn the picture before
+ * fitting it into whole-pixel W and H, which distorts it.
+ */
+function imageOptions(
+  m: ImageMeter,
+  base: string,
+): { options: Record<string, string>; measures?: MeasureSection[] } {
+  const options = {
+    X: scaledInt(m.x),
+    Y: scaledInt(m.y),
+    W: scaledInt(m.w),
+    H: scaledInt(m.h),
+    AntiAlias: "1",
+  };
+  if (m.angle % 360 === 0) return { options };
+  // The middle as exported: X, Y, W and H are rounded.
+  const c = boxCenter({
+    x: Math.round(m.x),
+    y: Math.round(m.y),
+    w: Math.round(m.w),
+    h: Math.round(m.h),
+  });
+  const angle = (m.angle * Math.PI) / 180;
+  const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+  const turn = [cos, sin, -sin, cos].map((v) => Math.round(v * 1e6) / 1e6 + 0);
+  // Rainmeter doesn't calculate inside a matrix, so measures do it. They and
+  // the image only need to be read once: changing Scale refreshes the skin.
+  const move = (axis: string, distance: number): MeasureSection => ({
+    type: "Calc",
+    name: `${base}Move${axis}`,
+    options: { Formula: scaled(distance), UpdateDivider: "-1" },
+  });
+  const measures = [
+    move("X", c.x - cos * c.x + sin * c.y),
+    move("Y", c.y - sin * c.x - cos * c.y),
+  ];
+  const moves = measures.map(({ name }) => `[${name}:4]`);
+  return {
+    options: {
+      ...options,
+      TransformationMatrix: [...turn, ...moves].join("; "),
+      DynamicVariables: "1",
+      UpdateDivider: "-1",
+    },
+    measures,
+  };
+}
+
+/** What Rainmeter does to the picture before it turns and resizes it. */
+function pictureOptions(m: ImageMeter): Record<string, string> {
+  const crop = [m.cropX, m.cropY, m.cropW, m.cropH];
+  const tint = rainmeterColor(m.tintColor, m.opacity);
+  return {
+    ...(isCropped(m) ? { ImageCrop: crop.join(",") } : {}),
+    ...(m.greyscale ? { Greyscale: "1" } : {}),
+    // The last number is the opacity.
+    ...(tint === "255,255,255,255" ? {} : { ImageTint: tint }),
+  };
+}
+
+function rotatorOptions(m: RotatorMeter): Record<string, string> {
+  // Rainmeter turns the picture around the middle of the meter, so the meter is
+  // centered on the turning point. It never resizes a Rotator's picture:
+  // #Scale# has to scale the meter as a whole.
+  const p = pivot(m);
+  return {
+    W: String(m.w),
+    H: String(m.h),
+    X: String(Math.round(p.x - m.w / 2)),
+    Y: String(Math.round(p.y - m.h / 2)),
+    StartAngle: radians(m.startAngle),
+    RotationAngle: radians(m.rotationAngle),
+    OffsetX: String(tidy(m.w / 2 + m.offsetX)),
+    OffsetY: String(tidy(m.h / 2 + m.offsetY)),
+    AntiAlias: "1",
+    TransformationMatrix: "#Scale#; 0; 0; #Scale#; 0; 0",
+  };
+}
+
+const barOptions = (m: BarMeter): Record<string, string> => ({
+  X: scaledInt(m.x),
+  Y: scaledInt(m.y),
+  W: scaledInt(m.w),
+  H: scaledInt(m.h),
+  BarOrientation: m.orientation === "vertical" ? "Vertical" : "Horizontal",
+  ...(m.flip ? { Flip: "1" } : {}),
+  // BarColor is the filled part, SolidColor the background behind it.
+  BarColor: rainmeterColor(m.barColor, m.barOpacity),
+  SolidColor: rainmeterColor(m.solidColor, m.solidOpacity),
+});
+
+function shapeOptions(m: ShapeMeter, name: string): Record<string, string> {
+  const extra: Record<string, string> = {};
+  let shape: string;
+  if (m.shape === "rect") {
+    shape = `Rectangle 0,0,${scaled(m.w)},${scaled(m.h)},${scaled(m.radius)},${scaled(m.radius)}`;
+  } else if (m.shape === "circle") {
+    const [rx, ry] = [scaled(m.w / 2), scaled(m.h / 2)];
+    shape = `Ellipse ${rx},${ry},${rx},${ry}`;
+  } else if (m.shape === "triangle") {
+    // Rainmeter wants a path's points in an option of their own.
+    const path = name + "Path";
+    shape = `Path1 ${path}`;
+    extra[path] =
+      `${scaled(m.w / 2)},0 | LineTo ${scaled(m.w)},${scaled(m.h)} | LineTo 0,${scaled(m.h)} | ClosePath 1`;
+  } else {
+    shape = `Line 0,0,${scaled(m.w)},0`;
+  }
+  if (m.shape !== "line") {
+    shape += ` | Fill Color ${rainmeterColor(m.fillColor, m.fillOpacity)}`;
+  }
+  // Without a stroke setting, Rainmeter draws a black 1px one.
+  shape +=
+    m.strokeWidth > 0
+      ? ` | StrokeWidth ${scaled(m.strokeWidth)} | Stroke Color ${rainmeterColor(m.strokeColor, m.strokeOpacity)}`
+      : " | StrokeWidth 0 | Stroke Color 0,0,0,0";
+  // Rotate turns around the shape's middle, like the editor.
+  if (m.angle !== 0) shape += ` | Rotate ${tidy(m.angle)}`;
+  return { X: scaledInt(m.x), Y: scaledInt(m.y), Shape: shape, ...extra };
+}
+
 export function buildSkinIni(
   layers: ExportLayer[],
-  skinBackground: SkinBackgroundBounds | null | undefined,
+  skin: { width: number; height: number },
   systemFonts: ExportFont[],
   metadata: SkinMetadata,
   allowScrollResize: boolean,
 ): SkinIniResult {
-  const scaleCorrection = 1.33;
-
-  const exporter = new RainmeterSkinExporter(
-    {
-      name: metadata.name,
-      author: metadata.author,
-      version: metadata.version,
-      description: metadata.description,
-    },
-    skinBackground?.width || 0,
-    skinBackground?.height || 0,
-  );
-
+  const exporter = new RainmeterSkinExporter(metadata, skin.width, skin.height);
   exporter.properties.allowScrollResize = allowScrollResize;
-
-  const fontsToCopy = new Set<string>(); // To track fonts to copy
-  const imagesToCopy: string[] = []; // To track images to copy
-
-  const minX = skinBackground?.left || 0;
-  const minY = skinBackground?.top || 0;
-  // const minX = layers.reduce((min, layer) => {
-  //   if (layer.fabricObject && layer.fabricObject.left !== undefined) {
-  //     return Math.min(min, layer.fabricObject.left);
-  //   }
-  //   return min;
-  // }, Infinity);
-
-  // const minY = layers.reduce((min, layer) => {
-  //   if (layer.fabricObject && layer.fabricObject.top !== undefined) {
-  //     return Math.min(min, layer.fabricObject.top);
-  //   }
-  //   return min;
-  // }, Infinity);
-
   exporter.addVariable("Scale", "1.0");
   exporter.addVariable("ScrollMouseIncrement", "0.05");
 
-  const addStringMeterLayerOneMeasure = (
-    exporter: RainmeterSkinExporter,
-    layer: any,
-    text: IText,
-    fontFace: string,
-    stringStyle: string,
-    adjustedX: number,
-    adjustedY: number,
-    strCont: string,
+  const fontsToCopy = new Set<string>();
+  const imagesToCopy: string[] = [];
+  const exportedImage = (source: string) => {
+    if (!imagesToCopy.includes(source)) imagesToCopy.push(source);
+    return `#@#Images/${imagesToCopy.indexOf(source)}.png`;
+  };
+
+  const addMeter = (
+    layer: ExportLayer,
+    type: RainmeterMeter["type"],
+    options: Record<string, string>,
+    measures?: MeasureSection[],
   ) => {
+    measures?.forEach((measure) => exporter.addLayer({ measure }));
+    const measureName = measures && "Measure" + layer.name;
     exporter.addLayer({
-      meter: {
-        type: "String",
-        name: layer.name,
-        measureName: "Measure" + layer.name,
-        options: {
-          FontFace: fontFace,
-          FontSize:
-            "(" + (text.fontSize / scaleCorrection).toString() + " * #Scale#)",
-          FontColor: layer.fabricObject.fill
-            ? hexToRgb(layer.fabricObject.fill, layer.fabricObject.opacity)
-            : "0,0,0,255",
-          StringStyle: stringStyle,
-          X: "(" + adjustedX.toString() + " * #Scale#)",
-          Y: "(" + adjustedY.toString() + " * #Scale#)",
-          Angle: (layer.fabricObject.angle * (Math.PI / 180)).toString(),
-          AntiAlias: "1",
-          Text: strCont,
-        },
-      },
+      meter: { type, name: layer.name, measureName, options },
     });
   };
 
-  const addRotatorMeterLayerOneMeasure = (
-    exporter: RainmeterSkinExporter,
-    layer: any,
-    adjustedX: number,
-    adjustedY: number,
-    width: number,
-    height: number,
-    ImageName: string,
-    OffsetX: number,
-    OffsetY: number,
-    startAngle: number,
-    rotationAngle: number,
-    valueRemainder?: number,
-  ) => {
-    const options: any = {
-      ImageName: ImageName,
-      W: "(" + width.toString() + " * #Scale#)",
-      H: "(" + height.toString() + " * #Scale#)",
-      X: "(" + adjustedX.toString() + " * #Scale#)",
-      Y: "(" + adjustedY.toString() + " * #Scale#)",
-      StartAngle: (startAngle * (Math.PI / 180)).toString(),
-      RotationAngle: (rotationAngle * (Math.PI / 180)).toString(),
-      OffsetX: "(" + (OffsetX + width / 2).toString() + " * #Scale#)",
-      OffsetY: "(" + (OffsetY + height / 2).toString() + " * #Scale#)",
-    };
-
-    if (valueRemainder !== undefined) {
-      options.ValueRemainder = valueRemainder.toString();
-    }
-
-    exporter.addLayer({
-      meter: {
-        type: "Rotator",
-        name: layer.name,
-        measureName: "Measure" + layer.name,
-        options: options,
-      },
-    });
-  };
-
-  const addBarMeterLayerOneMeasure = (
-    exporter: RainmeterSkinExporter,
-    layer: any,
-    adjustedX: number,
-    adjustedY: number,
-    _width: number,
-    _height: number,
-  ) => {
-    const barGroup = layer.fabricObject as Group;
-    const background = barGroup._objects[0] as Rect;
-    const foreground = barGroup._objects[1] as Rect;
-    exporter.addLayer({
-      meter: {
-        type: "Bar",
-        name: layer.name,
-        measureName: "Measure" + layer.name,
-        options: {
-          X: "(" + adjustedX.toString() + " * #Scale#)",
-          Y: "(" + adjustedY.toString() + " * #Scale#)",
-          W:
-            "(" + (barGroup.width * barGroup.scaleX).toString() + " * #Scale#)",
-          H:
-            "(" +
-            (barGroup.height * barGroup.scaleY).toString() +
-            " * #Scale#)",
-          BarOrientation: "Horizontal",
-          // Rainmeter: BarColor is the filled part, SolidColor the meter
-          // background behind it.
-          BarColor: foreground.fill
-            ? hexToRgb(foreground.fill, foreground.opacity)
-            : "0,0,0,255",
-          SolidColor: background.fill
-            ? hexToRgb(background.fill, background.opacity)
-            : "0,0,0,255",
-        },
-      },
-    });
-  };
-
-  layers.forEach((layer) => {
-    const adjustedX = layer.fabricObject.left - minX; // Adjust x value
-    const adjustedY = layer.fabricObject.top - minY; // Adjust y value
-    if (layer.type === "text") {
-      const text = layer.fabricObject as IText;
-
-      const font = systemFonts.find((font) => font.name === text.fontFamily);
-      // console.log('tt', font);
-
-      let stringStyle = "normal";
-      let fontFace = font?.familyName || text.fontFamily;
-
-      if (font) {
-        const fontSubfamily = font.subfamily.toLowerCase();
-        const isBold = fontSubfamily.includes("bold");
-        const isItalic = fontSubfamily.includes("italic");
-        stringStyle =
-          isBold && isItalic
-            ? "bolditalic"
-            : isBold
-              ? "bold"
-              : isItalic
-                ? "italic"
-                : "normal";
-      } else {
-        if (text.fontFamily.includes(" Bold")) {
-          stringStyle = "bold";
-          fontFace = text.fontFamily.replace(" Bold", "");
-        }
-
-        if (text.fontFamily.includes(" Italic")) {
-          stringStyle = "italic";
-          fontFace = text.fontFamily.replace(" Italic", "");
-        }
-
-        if (text.fontFamily.includes(" Regular")) {
-          stringStyle = "normal";
-          fontFace = text.fontFamily.replace(" Regular", "");
-        }
-      }
-
-      if (layer.measure === "custom-text") {
-        exporter.addLayer({
-          meter: {
-            type: "String",
-            name: layer.name,
-            options: {
-              FontFace: fontFace,
-              FontSize:
-                "(" +
-                (text.fontSize / scaleCorrection).toString() +
-                " * #Scale#)",
-              FontColor: layer.fabricObject.fill
-                ? hexToRgb(layer.fabricObject.fill, layer.fabricObject.opacity)
-                : "0,0,0",
-              StringStyle: stringStyle,
-              X: "(" + adjustedX.toString() + " * #Scale#)",
-              Y: "(" + adjustedY.toString() + " * #Scale#)",
-              Angle: (layer.fabricObject.angle * (Math.PI / 180)).toString(),
-              AntiAlias: "1",
-              Text: text.text,
-            },
-          },
-        });
-        if (font) {
-          fontsToCopy.add(font.src); // Track the font
-        }
-      } else {
-        const def = findTextMeasure(layer.measure);
-        if (def) {
-          def
-            .sections("Measure" + layer.name)
-            .forEach((measure) => exporter.addLayer({ measure }));
-          addStringMeterLayerOneMeasure(
-            exporter,
-            layer,
-            text,
-            fontFace,
-            stringStyle,
-            adjustedX,
-            adjustedY,
-            def.text,
-          );
-          if (font) {
-            fontsToCopy.add(font.src); // Track the font
-          }
-        }
-      }
-    } else if (layer.type === "image") {
-      if (!imagesToCopy.includes(layer.imageSrc)) {
-        imagesToCopy.push(layer.imageSrc); // Track the image
-      }
-      // const alpha = layer.fabricObject.angle * (Math.PI / 180);
-      // const gamma = Math.atan(layer.fabricObject.width / layer.fabricObject.height);
-      // const beta = alpha + gamma;
-      // const d = Math.sqrt(Math.pow(layer.fabricObject.width, 2) + Math.pow(layer.fabricObject.height, 2));
-      // const correctedW = d * Math.sin(beta);
-      // const correctedH = d * Math.cos(beta);
-      const { width: correctedW, height: correctedH } = getRotatedBounds(
-        layer.fabricObject.width * layer.fabricObject.scaleX,
-        layer.fabricObject.height * layer.fabricObject.scaleY,
-        layer.fabricObject.angle,
-      );
-      // console log each step of the calculation
-
-      exporter.addLayer({
-        meter: {
-          type: "Image",
-          name: layer.name,
-          options: {
-            ImageName:
-              "#@#Images/" +
-              imagesToCopy
-                .findIndex((img) => img === layer.imageSrc)
-                .toString() +
-              ".png",
-            W: "(" + correctedW.toString() + " * #Scale#)",
-            H: "(" + correctedH.toString() + " * #Scale#)",
-            X: "(" + (adjustedX - correctedW / 2).toString() + " * #Scale#)",
-            Y: "(" + (adjustedY - correctedH / 2).toString() + " * #Scale#)",
-            ImageRotate: layer.fabricObject.angle.toString(),
-          },
-        },
+  const sectionName = createSectionNamer();
+  for (const original of layers) {
+    // What is hidden in the editor isn't part of the skin.
+    if (original.visible === false) continue;
+    const { meter } = original;
+    const name = sectionName(original.name, meter);
+    const layer = { ...original, name };
+    const base = "Measure" + name;
+    if (meter.type === "text") {
+      const font = systemFonts.find((f) => f.name === meter.font);
+      const def = findTextMeasure(layer.measure);
+      if (!def && layer.measure !== "custom-text") continue;
+      const text = def?.text ?? meter.text.replace(/\r?\n/g, "#CRLF#");
+      const options = {
+        ...textOptions(meter, font),
+        ...def?.format,
+        Text: text,
+      };
+      addMeter(layer, "String", options, def?.sections(base));
+      if (font) fontsToCopy.add(font.src);
+    } else if (meter.type === "image") {
+      const ImageName = exportedImage(layer.imageSrc);
+      const { options, measures } = imageOptions(meter, base);
+      measures?.forEach((measure) => exporter.addLayer({ measure }));
+      addMeter(layer, "Image", {
+        ImageName,
+        ...pictureOptions(meter),
+        ...options,
       });
-    } else if (layer.type === "rotator") {
-      if (!imagesToCopy.includes(layer.imageSrc)) {
-        imagesToCopy.push(layer.imageSrc); // Track the image
-      }
+    } else if (meter.type === "rotator") {
+      const ImageName = exportedImage(layer.imageSrc);
       const def = findRotatorMeasure(layer.measure);
-      if (def) {
-        def
-          .sections("Measure" + layer.name)
-          .forEach((measure) => exporter.addLayer({ measure }));
-        const prop = (name: string) =>
-          Number(layer.properties.find((p) => p.property === name)?.value);
-        addRotatorMeterLayerOneMeasure(
-          exporter,
-          layer,
-          adjustedX - layer.fabricObject.width / 2,
-          adjustedY - layer.fabricObject.height / 2,
-          layer.fabricObject.width * layer.fabricObject.scaleX,
-          layer.fabricObject.height * layer.fabricObject.scaleY,
-          "#@#Images/" +
-            imagesToCopy.findIndex((img) => img === layer.imageSrc).toString() +
-            ".png",
-          prop("offsetX"),
-          prop("offsetY"),
-          prop("startAngle"),
-          prop("rotationAngle"),
-          def.valueRemainder,
-        );
+      if (!def) continue;
+      const options: Record<string, string> = {
+        ImageName,
+        ...rotatorOptions(meter),
+      };
+      if (def.valueRemainder !== undefined) {
+        options.ValueRemainder = String(def.valueRemainder);
       }
-    } else if (layer.type === "bar") {
+      addMeter(layer, "Rotator", options, def.sections(base, meter));
+    } else if (meter.type === "bar") {
       const def = findBarMeasure(layer.measure);
-      if (def) {
-        def
-          .sections("Measure" + layer.name)
-          .forEach((measure) => exporter.addLayer({ measure }));
-        addBarMeterLayerOneMeasure(
-          exporter,
-          layer,
-          adjustedX,
-          adjustedY,
-          layer.fabricObject.width,
-          layer.fabricObject.height,
-        );
-      }
-    } else if (layer.type === "shape") {
-      const shapeType =
-        layer.properties?.find((p) => p.property === "shapeType")?.value ||
-        "rect";
-      const shape = layer.fabricObject;
-      const strokeWidth = shape.strokeWidth || 0;
-
-      // Parse fill color+opacity from rgba or hex
-      const fillColor = parseColorWithAlpha(
-        shape.fill as string,
-        shape.opacity ?? 1,
-      );
-      // Parse stroke color+opacity from rgba or hex
-      const strokeColor = parseColorWithAlpha(shape.stroke as string, 1);
-
-      let shapeDef = "";
-      const w = Math.round(shape.width * shape.scaleX);
-      const h = Math.round(shape.height * shape.scaleY);
-      const extraOptions: Record<string, string> = {};
-
-      if (shapeType === "rect") {
-        const rect = shape as Rect;
-        const rx = rect.rx || 0;
-        const ry = rect.ry || 0;
-        shapeDef = `Rectangle 0,0,(${w} * #Scale#),(${h} * #Scale#),(${rx} * #Scale#),(${ry} * #Scale#)`;
-      } else if (shapeType === "circle") {
-        const rx = Math.round(w / 2);
-        const ry = Math.round(h / 2);
-        shapeDef = `Ellipse (${rx} * #Scale#),(${ry} * #Scale#),(${rx} * #Scale#),(${ry} * #Scale#)`;
-      } else if (shapeType === "triangle") {
-        // Triangle: Path must be defined as a separate named option in Rainmeter
-        const halfW = Math.round(w / 2);
-        const pathName = layer.name + "Path";
-        shapeDef = `Path1 ${pathName}`;
-        extraOptions[pathName] =
-          `(${halfW} * #Scale#),0 | LineTo (${w} * #Scale#),(${h} * #Scale#) | LineTo 0,(${h} * #Scale#) | ClosePath 1`;
-      } else if (shapeType === "line") {
-        const line = shape as Line;
-        const lineW = Math.round(line.width * line.scaleX);
-        shapeDef = `Line 0,0,(${lineW} * #Scale#),0`;
-      }
-
-      // Fill attribute: skip for lines
-      const fillAttr = shapeType === "line" ? "" : ` | Fill Color ${fillColor}`;
-
-      // Stroke attribute: ALWAYS emit to suppress Rainmeter's default 1px black stroke
-      let strokeAttr: string;
-      if (strokeWidth > 0) {
-        strokeAttr = ` | StrokeWidth (${strokeWidth} * #Scale#) | Stroke Color ${strokeColor}`;
-      } else {
-        // Explicitly disable stroke to prevent Rainmeter default
-        strokeAttr = ` | StrokeWidth 0 | Stroke Color 0,0,0,0`;
-      }
-
-      // Rotation transform modifier
-      const angle = shape.angle || 0;
-      const rotateAttr = angle !== 0 ? ` | Rotate ${angle}` : "";
-
-      // Compute position using the shape's center point.
-      // Rainmeter's Rotate modifier rotates around center (anchor 0.5, 0.5),
-      // so the meter must be placed such that center aligns with Fabric.js center.
-      // Rainmeter center = (X + W/2, Y + H/2)  →  X = centerX - W/2, Y = centerY - H/2
-      const center = shape.getCenterPoint();
-      const wRaw = shape.width * shape.scaleX;
-      const hRaw = shape.height * shape.scaleY;
-      const shapeX = center.x - minX - wRaw / 2;
-      const shapeY = center.y - minY - hRaw / 2;
-
-      exporter.addLayer({
-        meter: {
-          type: "Shape",
-          name: layer.name,
-          options: {
-            X: "(" + shapeX.toString() + " * #Scale#)",
-            Y: "(" + shapeY.toString() + " * #Scale#)",
-            Shape: shapeDef + fillAttr + strokeAttr + rotateAttr,
-            ...extraOptions,
-          },
-        },
-      });
+      if (def)
+        addMeter(layer, "Bar", barOptions(meter), def.sections(base, meter));
+    } else {
+      addMeter(layer, "Shape", shapeOptions(meter, name));
     }
-  });
+  }
 
   return {
     ini: exporter.export(),
     fontsToCopy: [...fontsToCopy],
     imagesToCopy,
   };
-}
-
-function hexToRgb(hex: string | TFiller, opacity: number): string {
-  // Remove the '#' character if present
-  // if hex is string
-  if (typeof hex === "string") {
-    hex = hex.replace(/^#/, "");
-
-    // Parse the hex color
-    const bigint = parseInt(hex, 16);
-    const r = (bigint >> 16) & 255;
-    const g = (bigint >> 8) & 255;
-    const b = bigint & 255;
-
-    // Convert opacity from 0-1 to 0-255
-    const alpha = Math.round(opacity * 255);
-
-    // Return RGB string in the desired format with opacity
-    return `${r},${g},${b},${alpha}`;
-  }
-
-  return `0,0,0,${Math.round(opacity * 255)}`;
-}
-
-// Parse color from hex (#RRGGBB) or rgba(r,g,b,a) → Rainmeter "R,G,B,A" format
-// Used for shape fill/stroke which may carry independent opacity as rgba()
-function parseColorWithAlpha(
-  color: string | TFiller | null,
-  fallbackOpacity: number,
-): string {
-  if (!color || typeof color !== "string") {
-    return `0,0,0,${Math.round(fallbackOpacity * 255)}`;
-  }
-
-  // Try parsing rgba(r,g,b,a)
-  const rgbaMatch = color.match(
-    /rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\s*\)/,
-  );
-  if (rgbaMatch) {
-    const r = parseInt(rgbaMatch[1]);
-    const g = parseInt(rgbaMatch[2]);
-    const b = parseInt(rgbaMatch[3]);
-    const a = rgbaMatch[4] !== undefined ? parseFloat(rgbaMatch[4]) : 1;
-    return `${r},${g},${b},${Math.round(a * 255)}`;
-  }
-
-  // Fall back to hex parsing
-  return hexToRgb(color, fallbackOpacity);
 }

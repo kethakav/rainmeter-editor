@@ -1,7 +1,6 @@
-// Shared layer types used by LayerManager, React contexts and the exporter.
-import type { FabricObject } from "fabric";
+// Shared layer types used by LayerManager, the panels and the exporter.
+import type { Meter } from "@/meters";
 
-// Enum for layer types
 export enum LayerType {
   TEXT = "text",
   SHAPE = "shape",
@@ -10,26 +9,33 @@ export enum LayerType {
   BAR = "bar",
 }
 
-// Sub-types of shapes
 export type ShapeSubType = "rect" | "circle" | "triangle" | "line";
 
+/** How project formats 1 and 2 stored rotator and shape settings. */
 export interface LayerProperties {
   property: string;
   value: string;
 }
 
-// Interface for layer properties
+/** The skin's area. Layers are positioned relative to its top-left corner. */
+export interface Skin {
+  width: number;
+  height: number;
+  /** Preview color; exported skins are transparent. */
+  fill: string;
+}
+
 export interface LayerConfig {
   id: string;
-  // mmtype: string;
+  /** Same as `meter.type`. */
   type: LayerType;
-  fabricObject: FabricObject;
+  name: string;
   visible: boolean;
   locked: boolean;
-  name: string;
+  /** Measure ID from measures.ts, or "". */
   measure: string;
-  fontName: string;
+  /** Image and rotator layers: see Platform.imageUrl. "" for other layers. */
   imageSrc: string;
-  UIElements: FabricObject;
-  properties: LayerProperties[];
+  /** Position, size and look. Replaced, never modified, on every change. */
+  meter: Meter;
 }

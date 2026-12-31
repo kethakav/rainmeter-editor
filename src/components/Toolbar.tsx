@@ -1,11 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { Button } from "./ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import BarButton from "./BarButton";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,9 +10,9 @@ import {
 import { layerManager } from "@/services/LayerManager";
 import { TOOL_SHORTCUTS } from "@/services/keyboardShortcuts";
 import {
+  ChartNoAxesColumn,
   CircleGauge,
   Image,
-  Minus,
   MousePointer,
   Type,
   Square,
@@ -25,7 +20,6 @@ import {
   Triangle,
   Slash,
   Shapes,
-  ChevronDown,
 } from "lucide-react";
 
 const Toolbar: React.FC = () => {
@@ -38,13 +32,7 @@ const Toolbar: React.FC = () => {
       setSelectedTool(layerManager.activeTool);
     };
 
-    // Subscribe to tool changes
-    layerManager.subscribeToToolChanges(handleToolChange);
-
-    // Clean up the subscription when the component unmounts
-    return () => {
-      layerManager.unsubscribeFromToolChanges(handleToolChange);
-    };
+    return layerManager.subscribeToToolChanges(handleToolChange);
   }, []);
 
   const handleSelectTool = () => {
@@ -80,156 +68,115 @@ const Toolbar: React.FC = () => {
   const shapeIcon = () => {
     switch (selectedShapeType) {
       case "rect":
-        return <Square className="w-4 h-4" />;
+        return <Square />;
       case "circle":
-        return <Circle className="w-4 h-4" />;
+        return <Circle />;
       case "triangle":
-        return <Triangle className="w-4 h-4" />;
+        return <Triangle />;
       case "line":
-        return <Slash className="w-4 h-4" />;
+        return <Slash />;
       default:
-        return <Shapes className="w-4 h-4" />;
+        return <Shapes />;
     }
   };
 
   return (
     <TooltipProvider>
-      <div className="flex items-center justify-center">
-        <div className="h-14 w-fit bg-sidebar-accent border rounded-xl shadow-none flex items-center justify-between px-3">
-          <div className="flex items-center justify-center space-x-2">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={isSelected("select") ? "default" : "ghost"}
-                  size="icon"
-                  onClick={handleSelectTool}
-                >
-                  <MousePointer />
-                  <span className="sr-only">Select</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Select Tool ({TOOL_SHORTCUTS.select})</p>
-              </TooltipContent>
-            </Tooltip>
+      <div
+        role="toolbar"
+        aria-label="Tools"
+        className="floating flex items-center gap-0.5 rounded-panel p-[0.3125rem] col-start-2"
+      >
+        <BarButton
+          label="Select"
+          tooltip={`Select Tool (${TOOL_SHORTCUTS.select})`}
+          pressed={isSelected("select")}
+          onClick={handleSelectTool}
+        >
+          <MousePointer />
+        </BarButton>
+        <BarButton
+          label="Text"
+          tooltip={`Text Tool (${TOOL_SHORTCUTS.text})`}
+          pressed={isSelected("text")}
+          onClick={handleAddText}
+        >
+          <Type />
+        </BarButton>
+        <BarButton
+          label="Image"
+          tooltip={`Image Tool (${TOOL_SHORTCUTS.image})`}
+          pressed={isSelected("image")}
+          onClick={handleAddImage}
+        >
+          <Image />
+        </BarButton>
 
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  onClick={handleAddText}
-                  variant={isSelected("text") ? "default" : "ghost"}
-                  size="icon"
-                >
-                  <Type />
-                  <span className="sr-only">Text</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Text Tool ({TOOL_SHORTCUTS.text})</p>
-              </TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  onClick={handleAddImage}
-                  variant={isSelected("image") ? "default" : "ghost"}
-                  size="icon"
-                >
-                  <Image />
-                  <span className="sr-only">Image</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Image Tool ({TOOL_SHORTCUTS.image})</p>
-              </TooltipContent>
-            </Tooltip>
-
-            {/* Shape Tool with dropdown */}
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant={isSelected("shape") ? "default" : "ghost"}
-                      className="gap-0.5 px-2"
-                    >
-                      {shapeIcon()}
-                      <ChevronDown className="w-3 h-3 opacity-60" />
-                      <span className="sr-only">Shape</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Shape Tool ({TOOL_SHORTCUTS.shape})</p>
-                </TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent
-                align="center"
-                side="top"
-                className="min-w-[140px]"
-              >
-                <DropdownMenuItem
-                  onClick={() => handleAddShape("rect")}
-                  className="gap-2 cursor-pointer"
-                >
-                  <Square className="w-4 h-4" />
-                  Rectangle
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handleAddShape("circle")}
-                  className="gap-2 cursor-pointer"
-                >
-                  <Circle className="w-4 h-4" />
-                  Circle
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handleAddShape("triangle")}
-                  className="gap-2 cursor-pointer"
-                >
-                  <Triangle className="w-4 h-4" />
-                  Triangle
-                </DropdownMenuItem>
-                {/* The line tool is currently not working properly. Fix this later */}
-                {/* <DropdownMenuItem onClick={() => handleAddShape('line')} className="gap-2 cursor-pointer">
-                  <Slash className="w-4 h-4" />
+        <DropdownMenu>
+          <BarButton
+            label="Shape"
+            tooltip={`Shape Tool (${TOOL_SHORTCUTS.shape})`}
+            pressed={isSelected("shape")}
+            wrap={(button) => (
+              <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
+            )}
+            className="relative"
+          >
+            {shapeIcon()}
+            {/* A small corner mark: this button opens a menu. */}
+            <span className="absolute bottom-[7px] right-[7px] border-[2.5px] border-transparent border-b-current border-r-current opacity-60 touch:bottom-2 touch:right-2" />
+          </BarButton>
+          <DropdownMenuContent
+            align="center"
+            side="top"
+            sideOffset={10}
+            className="min-w-[150px]"
+          >
+            <DropdownMenuItem
+              onClick={() => handleAddShape("rect")}
+              className="gap-2"
+            >
+              <Square />
+              Rectangle
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleAddShape("circle")}
+              className="gap-2"
+            >
+              <Circle />
+              Circle
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleAddShape("triangle")}
+              className="gap-2"
+            >
+              <Triangle />
+              Triangle
+            </DropdownMenuItem>
+            {/* The line tool is currently not working properly. Fix this later */}
+            {/* <DropdownMenuItem onClick={() => handleAddShape('line')} className="gap-2">
+                  <Slash />
                   Line
                 </DropdownMenuItem> */}
-              </DropdownMenuContent>
-            </DropdownMenu>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  onClick={handleAddRotator}
-                  variant={isSelected("rotator") ? "default" : "ghost"}
-                  size="icon"
-                >
-                  <CircleGauge />
-                  <span className="sr-only">Rotator</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Rotator Tool ({TOOL_SHORTCUTS.rotator})</p>
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  onClick={handleAddBar}
-                  variant={isSelected("bar") ? "default" : "ghost"}
-                  size="icon"
-                >
-                  <Minus />
-                  <span className="sr-only">Bar</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Bar Tool ({TOOL_SHORTCUTS.bar})</p>
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        </div>
+        <BarButton
+          label="Rotator"
+          tooltip={`Rotator Tool (${TOOL_SHORTCUTS.rotator})`}
+          pressed={isSelected("rotator")}
+          onClick={handleAddRotator}
+        >
+          <CircleGauge />
+        </BarButton>
+        <BarButton
+          label="Bar"
+          tooltip={`Bar Tool (${TOOL_SHORTCUTS.bar})`}
+          pressed={isSelected("bar")}
+          onClick={handleAddBar}
+        >
+          <ChartNoAxesColumn />
+        </BarButton>
       </div>
     </TooltipProvider>
   );

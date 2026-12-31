@@ -14,6 +14,50 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [ui] One set of corner sizes: 14px for panels, bars, windows and notifications, 8px for every button, field and row inside them, 12px for menus. Buttons and bars were pills beside squarer fields
+- [ui] Notifications close by themselves again after an earlier one was closed with the X or swiped away
+- [ui] Notifications leave upward with a fade, the way they came, and are swiped away upward; they slid out to the right
+- [ui] Bottom bars: tools stay in the middle and zoom moves to the corner (a centered pair in narrower windows), all buttons are the same size (`BarButton.tsx`), and the Bar tool has its own icon instead of a second minus sign. The Reset View button is gone; the percentage and Ctrl+0 do the same
+- [export] Windows app: exporting again over a skin that is loaded in Rainmeter works; it failed because Rainmeter locks the skin's fonts
+- [image] Turned images export with `TransformationMatrix` instead of `ImageRotate`, moved by `Calc` measures. Stretched and turned images landed far off: Rainmeter ignores calculations inside the matrix. Checked in Rainmeter 4.5.28
+- [text] Lines of longer texts sit where Rainmeter puts them; ten lines drifted 4px apart, because Chrome rounds a font's height to whole pixels
+- [docs] The drawing rules were compared with real Rainmeter: screenshots in `prototypes/canvas-research/calibration`, findings in `docs/canvas-research.md`
+- [ui] New look in light and dark, after the website's pictures of the app: panels and pill-shaped bars float over the canvas, black instead of red, filled fields, the new logo, Instrument Sans (bundled; no more fonts from Google). Theme, Reddit, Discord, bug report and version moved to the layer panel's footer; "Import Project"/"Save Project"/"New Project" are now Open, Save and New
+- [ui] New app icon with the logo (`src-tauri/icons`)
+- [ui] Properties panels start with what a layer shows, then font, color, size and position (`Section.tsx`, `FrameFields.tsx`); text alignment sits beside the angle
+- [canvas] The canvas fills the window behind the panels; Zoom to Fit and the zoom buttons use the part they leave free
+- [ui] Bigger controls on touch screens (`touch:` in Tailwind); long file names no longer push the Choose button out of the missing-images dialog
+- [image] Crop (double-click a picture or use the panel; drag the sides, or the picture behind them), tint, opacity and greyscale: `ImageCrop`, `ImageTint`, `Greyscale`
+- [layers] The layer list can hide, lock, rename (also by double-click) and duplicate layers (Ctrl+D). Deleting moved into each row's menu. Locked layers can't be picked, nudged or deleted from the canvas
+- [export] Hidden layers aren't exported. Section names come from layer names, made safe and unique (`layerNames.ts`)
+- [text] Disk sizes export like "112.6 GB" instead of raw bytes
+- [export] RAM measures (used in % or GB, free, total) and network measures (download, upload) for text, bars and rotators. Network bars and rotators have a "Full at" speed, 100 Mbps by default
+- [ui] Measure dropdowns in all panels come from the measure tables (`MeasureFields.tsx`)
+- [text] Left, center and right alignment (`StringAlign`): X is that side of the text, so changing values like clocks grow from there. Changing it leaves the text in place
+- [text] Text turns around its middle, like images and shapes, both with the handle and in the panel; it turned around its top-left corner
+- [text] Text is drawn inside its selection box again: it sat 5-8px too high at the default size, in every font, since the own canvas (193bc20). Exported positions were not affected
+- [canvas] Fabric.js is gone: our own canvas (`src/canvas/Stage.ts`) and layer data shaped like Rainmeter's meters (`src/meters`). Checked: canvas and exported skin match for every layer type
+- [canvas] Images and bars have resize handles, images and text can be turned by hand, rotators have a draggable pivot; dragging snaps to the skin and other layers (Alt: off); two fingers zoom and pan on touch screens
+- [canvas] X/Y in every panel is the top-left corner relative to the skin, like in the exported file (it was relative to the canvas, and the center for images and shapes). The skin can no longer be dragged; pan the view instead
+- [rotator] The needle turns around its pivot point in the editor and lands there in the export; scroll-to-resize also resizes the needle (`TransformationMatrix`)
+- [image] Stretched and turned images export undistorted; images and rotators export with smooth edges (`AntiAlias=1`)
+- [text] Text height follows each font's own measurements; line breaks export as `#CRLF#`
+- [export] Meter positions and sizes are whole numbers; the skin's size is no longer 1px too big
+- [bar] Fill Direction: left to right, right to left, bottom to top, top to bottom (`BarOrientation`, `Flip`)
+- [layers] Project format 3: our own layer data instead of Fabric's. Formats 1 and 2 still open. A project with a missing image opens with an outline in its place
+- [deps] Remove fabric
+- [build] Browser version: `npm run build:web` makes a static site in `dist-web/`; `src/platform` holds everything that differs between the Windows app and the browser, ESLint keeps Tauri imports inside `src/platform/tauri`. `npm run dev` now runs the real browser version; the Tauri mock is gone (`docs/browser-version.md`)
+- [export] Browser: download the skin as `.zip` or as a `.rmskin` installer (`skinPackage.ts`). The Windows export writes the same files as before
+- [layers] Projects can hold their images in an optional `images` field (written by the browser version); the Windows app writes them to its data folder on open. Opening a project says which of its fonts are missing
+- [layers] Browser: the last project is restored on reload (`autosave.ts`), New Project button, old projects ask for their images
+- [image] Changing an image refreshes the size fields and is an undo step right away (it waited for the next click)
+- [fonts] Browser: imported fonts are kept in browser storage; web builds publish only fonts whose license text allows it (`WEB_FONTS` in `vite.config.ts`)
+- [rotator] The rotator helpers follow the dragged layer exactly: they drifted when zoomed and broke on touch screens
+- [ui] Below 1024px the canvas uses the full width and the panels open over it, so the editor works on phones and narrow windows (properties and Export were unreachable)
+- [build] Remove unused `FontPreload.ts`; `npm run typecheck` also checks `vite.config.ts`
+- [text] Exported text sits where the editor shows it: text layers are anchored top-left (since Fabric 7 X/Y was the text's center, so export was off by half its size and rotated text turned around the wrong point). Text in older project files is converted on open without moving
+- [export] Default black text exports as `0,0,0` instead of `0,0,11`; FontSize uses 4/3 px per point instead of 1.33 (0.25% smaller)
+- [docs] `docs/canvas-research.md`: what should draw skins instead of Fabric, with prototypes in `prototypes/canvas-research/` (no app change)
 - [ui] Window title is "Rainmeter Editor"; removed the "Coming Soon" RAM/Network measure entries and Account footer; background color note shortened to one line; unused `Topbar.tsx` deleted
 - [ui] Number fields have limits (sizes and font size at least 1, opacity 0-100, radius and stroke at least 0); out-of-range input is clamped on blur
 - [export] Export dialog: Name is required, Enter submits, fields are remembered, cancelling the folder picker no longer shows "Export Failed", an existing skin folder asks before being overwritten, and errors show the real message

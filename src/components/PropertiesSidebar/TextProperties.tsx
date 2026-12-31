@@ -1,79 +1,60 @@
-import { TEXT_MEASURES, measuresIn } from "@/services/measures";
 import React, { useEffect, useState } from "react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { layerManager } from "@/services/LayerManager";
 import {
-  ensureLocalFontDirectory,
-  localFontManager,
-} from "@/services/LocalFontManager";
-import { useLayerContext } from "@/context/LayerContext";
-import { IText } from "fabric";
-import { SingleFontLoad } from "@/services/singleFontLoad";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarSeparator,
-} from "../ui/sidebar";
-import PropertyInput from "../customUI/PropertyInput";
-import { Axis3D, Blend, Type } from "lucide-react";
-import { Button } from "../ui/button";
-import { open } from "@tauri-apps/plugin-dialog";
-import { basename, join } from "@tauri-apps/api/path";
-import { copyFile } from "@tauri-apps/plugin-fs";
+  ALargeSmall,
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Plus,
+} from "lucide-react";
+import { useSelectedMeter } from "@/hooks/use-editor";
 import { useToast } from "@/hooks/use-toast";
+import { alignText, turnText } from "@/meters/text";
+import { platform } from "@/platform";
+import { localFontManager } from "@/services/LocalFontManager";
+import { CATEGORY_NAMES, TEXT_MEASURES, measuresIn } from "@/services/measures";
+import { SingleFontLoad } from "@/services/singleFontLoad";
+import PropertyInput from "../customUI/PropertyInput";
+import { ColorField, OpacityField } from "./ColorField";
+import { AngleField, PositionFields } from "./FrameFields";
+import { SelectField } from "./MeasureFields";
+import { FieldPair, Hint, Section } from "./Section";
+
+/** What choosing a measure type (or time/date) selects. */
+const FIRST_MEASURE: Record<string, string> = {
+  "custom-text": "custom-text",
+  "time-date": "time-hour-minute-24",
+  time: "time-hour-minute-24",
+  date: "date-yyyy-mm-dd",
+  cpu: "cpu-average",
+  ram: "ram-used-percent",
+  net: "net-download",
+  disk: "disk-c-label",
+};
+
+const MEASURE_TYPES = [
+  { id: "custom-text", label: "Custom text" },
+  { id: "time-date", label: "Time or date" },
+  { id: "cpu", label: CATEGORY_NAMES.cpu },
+  { id: "ram", label: CATEGORY_NAMES.ram },
+  { id: "net", label: CATEGORY_NAMES.net },
+  { id: "disk", label: CATEGORY_NAMES.disk },
+];
+
+const TIME_OR_DATE = [
+  { id: "time", label: CATEGORY_NAMES.time },
+  { id: "date", label: CATEGORY_NAMES.date },
+];
+
+const ALIGNMENTS = [
+  { align: "left", label: "Align left", Icon: AlignLeft },
+  { align: "center", label: "Align center", Icon: AlignCenter },
+  { align: "right", label: "Align right", Icon: AlignRight },
+] as const;
 
 const TextLayerProperties: React.FC = () => {
-  const canvas = layerManager.getCanvas();
-  const { selectedLayer } = useLayerContext();
-  const selectedLayerId = selectedLayer?.id;
+  const selected = useSelectedMeter("text");
   const { toast } = useToast();
-
-  const [measureType, setMeasureType] = useState<string>("custom-text");
-  const [category, setCategory] = useState<string>("");
-
-  const [textLayerProperties, setTextLayerProperties] = useState({
-    x: "",
-    y: "",
-    rotation: "",
-    color: "#000000",
-    font: "Arial",
-    measure: "custom-text",
-    fontSize: "12",
-    opacity: "1", // Add opacity with default value 1 (fully opaque)
-  });
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
-
-  const getMeasureTypeAndCategory = (measure: string) => {
-    if (measure === "custom-text") {
-      return { type: "custom-text", category: "" };
-    }
-
-    if (measure.startsWith("time-")) {
-      return { type: "time-date", category: "time" };
-    }
-
-    if (measure.startsWith("date-")) {
-      return { type: "time-date", category: "date" };
-    }
-
-    if (measure.startsWith("cpu-")) {
-      return { type: "cpu", category: measure };
-    }
-
-    if (measure.startsWith("disk-")) {
-      return { type: "disk", category: measure };
-    }
-
-    return { type: "custom-text", category: "" };
-  };
 
   const loadFonts = async () => {
     try {
@@ -92,169 +73,25 @@ const TextLayerProperties: React.FC = () => {
 
   useEffect(() => {
     loadFonts();
-    // preloadCustomFonts();
   }, []);
 
-  useEffect(() => {
-    // Update text layer properties logic
-    const layer = layerManager
-      .getLayers()
-      .find((layer) => layer.id === selectedLayerId);
-    const updateLayerProperties = () => {
-      if (layer && layer.type === "text") {
-        const { type, category: newCategory } = getMeasureTypeAndCategory(
-          layer.measure || "custom-text",
-        );
-        const textLayer = layer.fabricObject as IText;
-        setTextLayerProperties({
-          x: textLayer.left.toString(),
-          y: textLayer.top.toString(),
-          rotation: textLayer.angle.toString(),
-          color:
-            (textLayer.fill as string) === "black"
-              ? "#000000"
-              : (textLayer.fill as string) || "#000000",
-          font: textLayer.fontFamily,
-          fontSize: textLayer.fontSize.toString(),
-          opacity: textLayer.opacity.toString(),
-          measure: layer.measure || "custom-text",
-        });
-        setMeasureType(type);
-        setCategory(newCategory);
-      }
-    };
-    updateLayerProperties();
+  if (!selected) return null;
+  const { layer, meter, change, setMeasure } = selected;
+  const category = TEXT_MEASURES.find((m) => m.id === layer.measure)?.category;
+  const measureType =
+    category === "time" || category === "date"
+      ? "time-date"
+      : (category ?? "custom-text");
 
-    if (canvas) {
-      canvas.on("selection:created", updateLayerProperties);
-      canvas.on("selection:updated", updateLayerProperties);
-      canvas.on("object:modified", updateLayerProperties);
-      canvas.on("object:added", updateLayerProperties);
-      canvas.on("object:moving", updateLayerProperties);
-    }
-
-    return () => {
-      if (canvas) {
-        canvas.off("selection:created", updateLayerProperties);
-        canvas.off("selection:updated", updateLayerProperties);
-        canvas.off("object:modified", updateLayerProperties);
-        canvas.off("object:added", updateLayerProperties);
-        canvas.off("object:moving", updateLayerProperties);
-      }
-    };
-  }, [selectedLayerId]);
-
-  const handleInputChange = async (
-    field: keyof typeof textLayerProperties,
-    value: string,
-  ) => {
-    setTextLayerProperties((prev) => ({ ...prev, [field]: value }));
-    if (field === "font") {
-      await SingleFontLoad(value);
-    }
-
-    if (selectedLayerId) {
-      const layer = layerManager
-        .getLayers()
-        .find((layer) => layer.id === selectedLayerId);
-      if (layer && layer.type === "text") {
-        const textLayer = layer.fabricObject as IText;
-        if (field === "x") {
-          textLayer.set({
-            left: Number(value),
-          });
-        }
-        if (field === "y") {
-          textLayer.set({
-            top: Number(value),
-          });
-        }
-        if (field === "rotation") {
-          textLayer.set({
-            angle: Number(value),
-          });
-        }
-        if (field === "color") {
-          textLayer.set({
-            fill: value,
-          });
-        }
-        if (field === "font") {
-          layerManager.updateFontForSelectedLayer(value);
-        }
-        if (field === "fontSize") {
-          textLayer.set({
-            fontSize: Number(value),
-          });
-        }
-        if (field === "opacity") {
-          textLayer.set({
-            opacity: Number(value),
-          });
-        }
-        if (field === "measure") {
-          layerManager.updateMeasureForSelectedLayer(value);
-        }
-        // Add more properties as needed
-        textLayer.setCoords();
-        canvas?.renderAll();
-      }
-    }
-    // Update text layer properties logic
-  };
-
-  const handleMeasureTypeChange = (value: string) => {
-    setMeasureType(value);
-    if (value === "time-date") {
-      setCategory("time"); // Add the correct one
-      handleInputChange("measure", "time-hour-minute-24");
-    } else if (value === "cpu") {
-      setCategory("cpu");
-      handleInputChange("measure", "cpu-average");
-    } else if (value === "disk") {
-      setCategory("disk");
-      handleInputChange("measure", "disk-c-label");
-    } else {
-      setCategory("");
-      handleInputChange("measure", "custom-text");
-    }
-  };
-
-  const handleCategorychange = (value: string) => {
-    setCategory(value);
-    if (value === "time") {
-      handleInputChange("measure", "time-hour-minute-24");
-    } else if (value === "date") {
-      handleInputChange("measure", "date-yyyy-mm-dd");
-    }
+  const changeFont = async (font: string) => {
+    await SingleFontLoad(font);
+    change({ font });
   };
 
   const handleFontUpload = async () => {
     try {
-      const selectedFile = await open({
-        multiple: true,
-        directory: false,
-        filters: [{ name: "Fonts", extensions: ["ttf", "otf"] }],
-      });
-
-      if (!selectedFile) return;
-
-      const fontPath = await ensureLocalFontDirectory();
-
-      // Handle both single file and multiple file selections
-      const files = Array.isArray(selectedFile) ? selectedFile : [selectedFile];
-
-      const uploadedFontPaths = await Promise.all(
-        files.map(async (path: string) => {
-          const fontName = await basename(path);
-          if (!fontName)
-            throw new Error(`Could not determine the filename for ${path}`);
-
-          const newPath = await join(fontPath, fontName);
-          await copyFile(path, newPath);
-          return newPath;
-        }),
-      );
+      const uploadedFontPaths = await platform.importFonts();
+      if (uploadedFontPaths.length === 0) return;
 
       const refreshedFonts = await loadFonts();
       const newlyAddedFont = uploadedFontPaths
@@ -267,7 +104,7 @@ const TextLayerProperties: React.FC = () => {
         );
       }
 
-      await handleInputChange("font", newlyAddedFont.name);
+      await changeFont(newlyAddedFont.name);
       toast({
         title: "Font added",
         description: `${newlyAddedFont.name} is now selected and available in the font family list.`,
@@ -286,386 +123,116 @@ const TextLayerProperties: React.FC = () => {
   };
 
   return (
-    <div>
-      <SidebarGroup>
-        <SidebarGroupLabel>Skin Properties</SidebarGroupLabel>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Transform</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* X Position */}
-          <PropertyInput
-            id="text-x"
-            label="X"
-            value={textLayerProperties.x}
-            onChange={(value) => handleInputChange("x", value)}
+    <>
+      <Section label="Shows">
+        <SelectField
+          id="measure-select"
+          label="Measure type"
+          value={measureType}
+          options={MEASURE_TYPES}
+          onChange={(type) => setMeasure(FIRST_MEASURE[type])}
+        />
+        {measureType === "time-date" && (
+          <SelectField
+            id="category-select"
+            label="Time or date"
+            value={category}
+            options={TIME_OR_DATE}
+            onChange={(type) => setMeasure(FIRST_MEASURE[type])}
           />
-
-          {/* Y Position */}
-          <PropertyInput
-            id="text-y"
-            label="Y"
-            value={textLayerProperties.y}
-            onChange={(value) => handleInputChange("y", value)}
+        )}
+        {category && (
+          <SelectField
+            id={`${category}-select`}
+            label={`${CATEGORY_NAMES[category]} measure`}
+            value={layer.measure}
+            options={measuresIn(TEXT_MEASURES, category)}
+            onChange={setMeasure}
           />
-        </div>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* Rotation */}
-          <PropertyInput
-            id="text-rotation"
-            label="Rotation"
-            icon={Axis3D}
-            value={textLayerProperties.rotation}
-            onChange={(value) => handleInputChange("rotation", value)}
-          />
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Color</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
-          <div className="flex items-center rounded-md border border-input pl-2 w-24">
-            <Input
-              id="text-color"
-              type="color"
-              className="w-8 h-8 border-none shadow-none pl-0 mx-0 mb-0.5 focus-visible:ring-transparent"
-              value={textLayerProperties.color}
-              onChange={(e) => handleInputChange("color", e.target.value)}
-            />
-            <Label className="text-xs mb-0.5 pl-0">
-              {textLayerProperties.color.toUpperCase()}
-            </Label>
-          </div>
-          {/* Opacity */}
-          <div className="relative flex items-center">
-            <PropertyInput
-              id="text-opacity"
-              label="Opacity"
-              min={0}
-              max={100}
-              icon={Blend}
-              value={(Number(textLayerProperties.opacity) * 100).toString()} // Display as percentage
-              onChange={(value) =>
-                handleInputChange("opacity", (Number(value) / 100).toString())
-              } // Convert back to decimal
-            />
-            <span className="absolute right-2 text-gray-500">%</span>{" "}
-            {/* Display percentage sign inside the input */}
-          </div>
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Typography</SidebarGroupLabel>
-        <div className="flex-col space-y-4 px-2 py-2">
-          {/* Source */}
-          <Button
-            variant="outline"
-            onClick={handleFontUpload}
-            className="shadow-none"
-          >
-            Add Your Font File(s)
-          </Button>
-          {/* Font Family */}
-          <Select
-            value={textLayerProperties.font}
-            onValueChange={handleInputChange.bind(null, "font") as any}
-          >
-            <SelectTrigger id="font-select" className="w-52 shadow-none">
-              <SelectValue placeholder="Choose a font" />
-            </SelectTrigger>
-            <SelectContent>
-              {/* Always list the layer's current font (e.g. the bundled
-                  default), even if it isn't among the scanned fonts. */}
-              {[
-                ...new Set(
-                  [textLayerProperties.font, ...systemFonts].filter(Boolean),
-                ),
-              ].map((font) => (
-                <SelectItem key={font} value={font}>
-                  {font}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {/* Font Size */}
+        )}
+      </Section>
+      <Section label="Font">
+        <SelectField
+          id="font-select"
+          label="Font"
+          value={meter.font}
+          // Always list the layer's current font (e.g. the bundled default),
+          // even if it isn't among the scanned fonts.
+          options={[
+            ...new Set([meter.font, ...systemFonts].filter(Boolean)),
+          ].map((font) => ({ id: font, label: font }))}
+          onChange={(font) => void changeFont(font)}
+        />
+        <FieldPair>
           <PropertyInput
             id="text-font-size"
-            label="Font Size"
+            label="Font size"
             min={1}
-            icon={Type}
-            value={textLayerProperties.fontSize}
-            onChange={(value) => handleInputChange("fontSize", value)}
+            icon={ALargeSmall}
+            value={String(meter.fontSize)}
+            onChange={(value) => change({ fontSize: Number(value) })}
           />
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup className="pb-0">
-        <SidebarGroupLabel>Measure Type</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* Select Measure Type */}
-          <Select
-            value={measureType}
-            onValueChange={handleMeasureTypeChange}
-            defaultValue="custom-text"
+          <button
+            type="button"
+            title="Add your own font files"
+            onClick={handleFontUpload}
+            className="field justify-center gap-2 whitespace-nowrap bg-secondary text-xs font-medium touch:text-sm"
           >
-            <SelectTrigger id="measure-select" className="w-52 shadow-none">
-              <SelectValue placeholder="Custom Text" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="custom-text">Custom Text</SelectItem>
-              <SelectItem value="time-date">Time/Date</SelectItem>
-              <SelectItem value="cpu">CPU</SelectItem>
-              <SelectItem value="disk">Disk</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </SidebarGroup>
-      {measureType === "time-date" && (
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>Time/Date</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select Measure Category */}
-            <Select
-              value={category}
-              onValueChange={handleCategorychange}
-              defaultValue="time"
-            >
-              <SelectTrigger id="category-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="time">Time</SelectItem>
-                <SelectItem value="date">Date</SelectItem>
-              </SelectContent>
-            </Select>
+            <Plus className="h-4 w-4 shrink-0" />
+            Add font
+          </button>
+        </FieldPair>
+      </Section>
+      <Section label="Color">
+        <FieldPair>
+          <ColorField
+            id="text-color"
+            value={meter.color}
+            onChange={(color) => change({ color })}
+          />
+          <OpacityField
+            id="text-opacity"
+            value={meter.opacity}
+            onChange={(opacity) => change({ opacity })}
+          />
+        </FieldPair>
+      </Section>
+      <Section label="Position">
+        <PositionFields prefix="text" value={meter} onChange={change} />
+        <FieldPair>
+          <AngleField
+            prefix="text"
+            value={meter.angle}
+            onChange={(angle) => change(turnText(meter, angle))}
+          />
+          <div
+            role="group"
+            aria-label="Alignment"
+            className="flex h-9 gap-0.5 rounded-lg bg-muted p-0.5 touch:h-11"
+          >
+            {ALIGNMENTS.map(({ align, label, Icon }) => (
+              <button
+                key={align}
+                type="button"
+                id={`text-align-${align}`}
+                className="flex flex-1 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                aria-label={label}
+                aria-pressed={meter.align === align}
+                title={label}
+                onClick={() => change(alignText(meter, align))}
+              >
+                <Icon className="h-4 w-4" />
+              </button>
+            ))}
           </div>
-        </SidebarGroup>
-      )}
-      {category === "time" && (
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>Time Measure</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select Time Measure */}
-            <Select
-              value={textLayerProperties.measure}
-              onValueChange={handleInputChange.bind(null, "measure") as any}
-              defaultValue="time-hour-minute-24"
-            >
-              <SelectTrigger id="time-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select Time Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {measuresIn(TEXT_MEASURES, "time").map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
-      )}
-      {category === "date" && (
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>Date Measure</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select Date Measure */}
-            <Select
-              value={textLayerProperties.measure}
-              onValueChange={handleInputChange.bind(null, "measure") as any}
-              defaultValue="date-yyyy-mm-dd"
-            >
-              <SelectTrigger id="date-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select Date Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {measuresIn(TEXT_MEASURES, "date").map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
-      )}
-      {measureType === "cpu" && (
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>CPU Measure</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select CPU Measure */}
-            <Select
-              value={textLayerProperties.measure}
-              onValueChange={handleInputChange.bind(null, "measure") as any}
-              defaultValue="cpu-total"
-            >
-              <SelectTrigger id="cpu-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select CPU Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {measuresIn(TEXT_MEASURES, "cpu").map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
-      )}
-      {measureType === "disk" && (
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>Disk Measure</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select Disk Measure */}
-            <Select
-              value={textLayerProperties.measure}
-              onValueChange={handleInputChange.bind(null, "measure") as any}
-              defaultValue="disk-total"
-            >
-              <SelectTrigger id="disk-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select Disk Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {measuresIn(TEXT_MEASURES, "disk").map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
-      )}
-    </div>
-    // <div>
-    // <Label htmlFor='text-x'>X</Label>
-    // <Input id='text-x' value={textLayerProperties.x} onChange={e => handleInputChange('x', e.target.value)} />
-    // <Label htmlFor='text-y'>Y</Label>
-    // <Input id='text-y' value={textLayerProperties.y} onChange={e => handleInputChange('y', e.target.value)} />
-    // <Label htmlFor='text-font-size'>Font Size</Label>
-    // <Input id='text-font-size' value={textLayerProperties.fontSize} onChange={e => handleInputChange('fontSize', e.target.value)} />
-    // <Label htmlFor='text-rotation'>Rotation</Label>
-    // <Input id='text-rotation' value={textLayerProperties.rotation} onChange={e => handleInputChange('rotation', e.target.value)} />
-    // <Label htmlFor='text-color'>Color</Label>
-    // <Input id='text-color' type='color' value={textLayerProperties.color} onChange={e => handleInputChange('color', e.target.value)} />
-    // {/* Add more properties as needed */}
-    // </div>
-    // <Card className='w-50 m-4 rounded-2xl'>
-    //   <CardHeader className='font-semibold text-xl border-b'>Text Properties</CardHeader>
-    //   <CardContent>
-    //     <div className="overflow-y-auto mt-6" style={{ maxHeight: 'calc(100vh - 256px)' }}>
-    //       <ScrollArea className="h-full">
-    //         <div className="px-4 pb-4">
-    //           <div className="space-y-4">
-    //             <div className="flex space-x-4">
-    //               {/* X Position */}
-    //               <div className="space-y-2">
-    //                 <Label htmlFor="text-x">X</Label>
-    //                 <Input
-    //                   id="text-x"
-    //                   placeholder="X"
-    //                   value={textLayerProperties.x}
-    //                   onChange={e => handleInputChange('x', e.target.value)}
-    //                   className="w-20"
-
-    //                 />
-    //               </div>
-    //               {/* Y Position */}
-    //               <div className="space-y-2">
-    //                 <Label htmlFor="text-y">Y</Label>
-    //                 <Input
-    //                   id="text-y"
-    //                   placeholder="Y"
-    //                   value={textLayerProperties.y}
-    //                   onChange={e => handleInputChange('y', e.target.value)}
-    //                   className="w-20"
-    //                 />
-    //               </div>
-    //             </div>
-    //             <div className="flex space-x-4">
-    //               {/* Font Size */}
-    //               <div className="space-y-2">
-    //                 <Label htmlFor="text-font-size">Font Size</Label>
-    //                 <Input
-    //                   id="text-font-size"
-    //                   placeholder="Font Size"
-    //                   value={textLayerProperties.fontSize}
-    //                   onChange={e => handleInputChange('fontSize', e.target.value)}
-    //                   className="w-20"
-    //                 />
-    //               </div>
-    //               {/* Rotation */}
-    //               <div className="space-y-2">
-    //                 <Label htmlFor="text-rotation">Rotation</Label>
-    //                 <Input
-    //                   id="text-rotation"
-    //                   placeholder="Rotation"
-    //                   value={textLayerProperties.rotation}
-    //                   onChange={e => handleInputChange('rotation', e.target.value)}
-    //                   className="w-20"
-    //                 />
-    //               </div>
-    //             </div>
-    //             {/* Color */}
-    //             <div className="space-y-2">
-    //               <Label htmlFor="text-color">Color</Label>
-    //               <Input
-    //                 id="text-color"
-    //                 type="color"
-    //                 className="h-10 w-44"
-    //                 value={textLayerProperties.color}
-    //                 onChange={e => handleInputChange("color", e.target.value)}
-    //               />
-    //             </div>
-
-    //             {/* Opacity Slider */}
-    //             <div className="space-y-2">
-    //               <Label htmlFor="text-opacity">Opacity</Label>
-    //               <Slider
-    //                 id="text-opacity"
-    //                 value={[parseFloat(textLayerProperties.opacity)]}
-    //                 min={0}
-    //                 max={1}
-    //                 step={0.01}
-    //                 onValueChange={(value) => handleInputChange("opacity", value[0].toString())}
-    //                 className="w-44"
-    //               />
-    //               <div className="text-sm text-muted-foreground">
-    //                 Opacity: {(parseFloat(textLayerProperties.opacity) * 100).toFixed(0)}%
-    //               </div>
-    //             </div>
-
-    //             {/* Font Select */}
-    //             <div className="space-y-2">
-    //               <Label htmlFor="font-select" className="block text-sm font-medium text-gray-700 mb-1">
-    //                 Font
-    //               </Label>
-    //               <Select
-    //                 value={textLayerProperties.font}
-    //                 onValueChange={handleInputChange.bind(null, 'font') as any}
-    //                 defaultValue='Times New Roman'
-    //               >
-    //                 <SelectTrigger id="font-select" className='w-44'>
-    //                   <SelectValue placeholder="Times New Roman" />
-    //                 </SelectTrigger>
-    //                 <SelectContent>
-    //                   {systemFonts.map(font => (
-    //                     <SelectItem key={font} value={font}>{font}</SelectItem>
-    //                   ))}
-    //                 </SelectContent>
-    //               </Select>
-    //             </div>
-    //             {/* Measure Type */}
-
-    //           </div>
-    //         </div>
-    //       </ScrollArea>
-    //     </div>
-    //   </CardContent>
-    // </Card>
+        </FieldPair>
+        <Hint>
+          {meter.align === "left" && "X is the left edge. Text grows right."}
+          {meter.align === "center" && "X is the middle. Text grows both ways."}
+          {meter.align === "right" && "X is the right edge. Text grows left."}
+        </Hint>
+      </Section>
+    </>
   );
 };
 

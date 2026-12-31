@@ -1,0 +1,53 @@
+<!doctype html><meta charset="utf-8" /><title>Canvas research prototype</title>
+<style>
+  body {
+    font: 14px system-ui;
+    margin: 24px;
+    background: #eef0f4;
+  }
+  #stage {
+    position: relative;
+    width: 400px;
+    height: 300px;
+  }
+  #own {
+    width: 400px;
+    height: 300px;
+  }
+  textarea {
+    border: 0;
+    outline: 2px solid #2f7bff;
+    resize: none;
+    padding: 0;
+  }
+  pre {
+    font-size: 12px;
+  }
+</style>
+<p>
+  Own drawing and own handles. Click, drag, resize, turn, double-click text.
+  <button id="undo">Undo</button>
+</p>
+<div id="stage"><canvas id="own"></canvas></div>
+<pre id="out"></pre>
+<script type="module">
+  import { setup } from "./setup.js";
+  import { createEditor } from "./editor.js";
+  const { skin, env } = await setup();
+  window.skin = skin;
+  window.ed = createEditor(
+    own,
+    skin,
+    env,
+    (m) =>
+      (out.textContent = m
+        ? `[${m.name}]\n` +
+          Object.entries(m)
+            .filter(([k]) => k !== "name")
+            .map(([k, v]) => `${k}=${v}`)
+            .join("\n")
+        : ""),
+  );
+  undo.onclick = () => ed.undo();
+  window.ready = true;
+</script>

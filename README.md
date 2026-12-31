@@ -5,7 +5,7 @@
 
 A modern, open-source GUI editor for [Rainmeter](https://www.rainmeter.net/) skins. Design, preview, and export Rainmeter skins visually—no INI editing required!
 
-> **Note:** Rainmeter Editor and Rainmeter itself are **Windows-only**. This app will not run on macOS or Linux.
+> **Note:** Rainmeter itself is **Windows-only**, and so is the Rainmeter Editor app. The editor can also run in a browser on any system (see [docs/browser-version.md](docs/browser-version.md)); the skins it makes still need Rainmeter on Windows.
 
 ## Features
 
@@ -53,10 +53,15 @@ A modern, open-source GUI editor for [Rainmeter](https://www.rainmeter.net/) ski
    ```
 
 4. **Run the App:**
+
    ```sh
    npm run tauri dev
    ```
+
    The app will open in a native window. You can now start designing Rainmeter skins!
+
+   To work on the browser version instead (no Rust needed), run `npm run dev` and
+   open http://localhost:1420. `npm run build:web` builds it as a static site.
 
 ## Download and Install (Windows)
 
@@ -77,7 +82,7 @@ Alternatively, you can also find releases on the [GitHub Releases](https://githu
 - Use the toolbar to add text, images, bars, and rotators to your canvas.
 - Arrange and configure layers using the sidebars.
 - Export your skin via the Export button; the app will generate a Rainmeter-compatible folder with all assets and an `.ini` file.
-- Import/export project support is coming soon.
+- Save and Open store and open your work as `.rmproj` files.
 
 ## Community & Support
 
@@ -100,4 +105,4 @@ MIT License (see [LICENSE](LICENSE))
 
 ## Acknowledgements
 
-- Built with [Tauri](https://tauri.app/), [React](https://react.dev/), [Fabric.js](http://fabricjs.com/), [Radix UI](https://www.radix-ui.com/), and [Tailwind CSS](https://tailwindcss.com/).
+- Built with [Tauri](https://tauri.app/), [React](https://react.dev/), [Radix UI](https://www.radix-ui.com/), and [Tailwind CSS](https://tailwindcss.com/).

@@ -1,12 +1,12 @@
 import React from "react";
-import { Button } from "@/components/ui/button";
+import BarButton from "./BarButton";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Minus, Plus, Maximize, RotateCcw } from "lucide-react";
+import { Minus, Plus, Maximize } from "lucide-react";
 
 interface ZoomControlProps {
   zoom: number;
@@ -50,30 +50,24 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
 
   return (
     <TooltipProvider>
-      <div className="h-14 flex items-center gap-1 bg-sidebar-accent border rounded-xl px-2">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleZoomOut}
-              disabled={zoom <= min}
-              className="h-7 w-7"
-            >
-              <Minus className="h-3.5 w-3.5" />
-              <span className="sr-only">Zoom Out</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top">
-            <p>Zoom Out</p>
-          </TooltipContent>
-        </Tooltip>
-
+      <div
+        role="group"
+        aria-label="Zoom"
+        className="floating flex items-center gap-0.5 rounded-panel p-[0.3125rem] justify-self-end"
+      >
+        <BarButton
+          label="Zoom Out"
+          tooltip="Zoom Out"
+          onClick={handleZoomOut}
+          disabled={zoom <= min}
+        >
+          <Minus />
+        </BarButton>
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               onClick={onResetZoom}
-              className="min-w-[50px] text-center text-xs font-medium tabular-nums px-1 py-1 rounded-md hover:bg-accent transition-colors cursor-pointer"
+              className="h-9 min-w-[46px] rounded-lg px-1 text-center text-xs font-medium tabular-nums transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:h-11 touch:min-w-[3.25rem]"
             >
               {displayPercent}%
             </button>
@@ -82,60 +76,21 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
             <p>Reset to 100% (Ctrl+0)</p>
           </TooltipContent>
         </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleZoomIn}
-              disabled={zoom >= max}
-              className="h-7 w-7"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span className="sr-only">Zoom In</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top">
-            <p>Zoom In</p>
-          </TooltipContent>
-        </Tooltip>
-
-        <div className="w-px h-5 bg-border mx-1" />
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onZoomToFit}
-              className="h-7 w-7"
-            >
-              <Maximize className="h-3.5 w-3.5" />
-              <span className="sr-only">Zoom to Fit</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top">
-            <p>Zoom to Fit</p>
-          </TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onResetZoom}
-              className="h-7 w-7"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="sr-only">Reset View</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top">
-            <p>Reset View</p>
-          </TooltipContent>
-        </Tooltip>
+        <BarButton
+          label="Zoom In"
+          tooltip="Zoom In"
+          onClick={handleZoomIn}
+          disabled={zoom >= max}
+        >
+          <Plus />
+        </BarButton>
+        <BarButton
+          label="Zoom to Fit"
+          tooltip="Zoom to Fit"
+          onClick={onZoomToFit}
+        >
+          <Maximize />
+        </BarButton>
       </div>
     </TooltipProvider>
   );

@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { Button } from "./ui/button";
 
 interface DownloadProgressProps {
   progress: number;
@@ -16,14 +17,21 @@ const DownloadProgress: React.FC<DownloadProgressProps> = ({
   }, [progress, onClose]);
 
   return (
-    <div className="fixed bottom-4 right-4 z-[100] p-4 bg-white shadow-lg rounded-md">
+    <div className="floating fixed bottom-3 left-1/2 z-[100] w-72 -translate-x-1/2 rounded-panel p-4 text-sm">
       <div className="flex items-center justify-between">
-        <span>Downloading: {progress}%</span>
-        <button onClick={onClose} className="ml-4 text-red-500">
+        <span className="font-medium tabular-nums">
+          Downloading: {progress}%
+        </span>
+        <Button variant="secondary" size="sm" onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
-      <progress value={progress} max="100" className="w-full mt-2"></progress>
+      <progress
+        value={progress}
+        max="100"
+        aria-label="Download progress"
+        className="mt-3 w-full accent-foreground"
+      ></progress>
     </div>
   );
 };

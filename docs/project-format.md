@@ -1,13 +1,13 @@
 # Project file format (`.rmproj`)
 
-Saved by **Save Project** (Ctrl+S) and opened by **Import Project** (Ctrl+O).
+Saved by **Save** (Ctrl+S) and opened by **Open** (Ctrl+O).
 The format is a promise to users: a file saved by any released version must
 open in every later version. Read [Changing the format](#changing-the-format)
 before touching it.
 
-Code: `src/services/ProjectSerializer.ts` (format, pure), `ProjectIO.ts`
-(dialogs, files), `LayerManager.loadProject` (rebuilds the canvas). Example
-file: `src/services/__fixtures__/project-v1.rmproj`, checked by
+Code: `src/services/ProjectSerializer.ts` (format, pure), `ProjectIO.ts` (save,
+open), `src/platform` (dialogs, files, images), `LayerManager.loadProject` (shows it). Example
+files: `src/services/__fixtures__/project-v*.rmproj`, checked by
 `ProjectSerializer.test.ts`.
 
 ## Shape
@@ -16,87 +16,89 @@ UTF-8 JSON, pretty-printed:
 
 ```json
 {
-  "version": 1,
+  "version": 3,
   "app": "rainmeter-editor",
-  "background": { ... } | null,
-  "layers": [ ... ]
+  "skin": { "width": 400, "height": 300, "fill": "#ffffff" },
+  "layers": [ ... ],
+  "images": { ... }
 }
 ```
 
-| Field        | Meaning                                                              |
-| ------------ | -------------------------------------------------------------------- |
-| `version`    | Format version (integer). Currently `1`. Newer versions are refused. |
-| `app`        | Always `"rainmeter-editor"`. Informational.                          |
-| `background` | The skin background, or `null` if there was none.                    |
-| `layers`     | Layers **bottom to top**: the same order as `LayerManager.layers`.   |
-
-### `background`
-
-| Field                     | Meaning                                                                          |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `left`, `top`             | Position of the background group on the canvas.                                  |
-| `width`, `height`         | Size of the **group**. This is what the INI export reads as the skin size.       |
-| `rectWidth`, `rectHeight` | Size of the visible dashed **rectangle** (what the Skin Properties panel shows). |
-| `fill`                    | Rectangle color, e.g. `"#ffffff"`.                                               |
-
-The group is about 1px bigger than the rectangle because of its stroke. Both are
-saved; restoring only one would grow the skin by a pixel on every save/load.
+| Field     | Meaning                                                              |
+| --------- | -------------------------------------------------------------------- |
+| `version` | Format version (integer). Currently `3`. Newer versions are refused. |
+| `app`     | Always `"rainmeter-editor"`. Informational.                          |
+| `skin`    | Size of the skin, and the preview color behind it (not exported).    |
+| `layers`  | Layers **bottom to top**: the same order as `LayerManager.layers`.   |
+| `images`  | Optional. Image data by `imageSrc`: see below.                       |
 
 ### `layers[]`
 
-| Field        | Meaning                                                                                                  |
-| ------------ | -------------------------------------------------------------------------------------------------------- |
-| `id`         | Layer id (`layer_<time>_<random>`), kept across save/load.                                               |
-| `type`       | `text`, `shape`, `image`, `rotator` or `bar` (`LayerType`). Anything else is refused.                    |
-| `name`       | Name in the layer list, e.g. `Text3`. New layers continue the numbering after load.                      |
-| `visible`    | Layer visibility.                                                                                        |
-| `locked`     | Layer lock.                                                                                              |
-| `measure`    | Measure ID from `measures.ts` (e.g. `time-hour-minute-24`), or `""`.                                     |
-| `fontName`   | Font chosen in the text panel, or the string `"null"` (LayerManager's default).                          |
-| `imageSrc`   | **Absolute path** of the image (image and rotator layers), or `""`.                                      |
-| `properties` | `[{ "property": "...", "value": "..." }]`: rotator offsets/angles, `shapeType`, etc. Values are strings. |
-| `object`     | Fabric `toObject()` data of the layer's object (see below).                                              |
-| `uiElements` | Fabric data of the rotator helper group (pivot, range arc, line), or `null` for other layers.            |
+| Field               | Meaning                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `id`                | Layer id (`layer_<time>_<random>`), kept across save/load.                            |
+| `type`              | `text`, `shape`, `image`, `rotator` or `bar` (`LayerType`). Anything else is refused. |
+| `name`              | Name in the layer list, e.g. `Text3`. New layers continue the numbering after load.   |
+| `visible`, `locked` | Layer visibility and lock.                                                            |
+| `measure`           | Measure ID from `measures.ts` (e.g. `time-hour-minute-24`), or `""`.                  |
+| `imageSrc`          | Image and rotator layers: absolute path, or a key of `images`. Otherwise `""`.        |
+| `meter`             | The layer's data: see below.                                                          |
 
-### `object` and `uiElements`
+### `meter`
 
-These are Fabric v7's own serialization (`toObject()`), so their fields are
-Fabric's: `type` (`"IText"`, `"Rect"`, `"Circle"`, `"Triangle"`, `"Line"`,
-`"Image"`, `"Group"`), `left`, `top`, `width`, `height`, `scaleX`, `scaleY`,
-`angle`, `fill`, `stroke`, `opacity`, `text`, `fontFamily`, `fontSize`, group
-children in `objects`, and so on. On top of Fabric's defaults the serializer
-adds the properties LayerManager sets when building layers
-(`EXTRA_FABRIC_PROPS`: `hasControls`, `selectable`, `centeredRotation`,
-`outerWidth`, ...).
+Shaped like Rainmeter's meters. The exact fields are the `...Meter` types in
+`src/meters`; `readMeter` checks them. All have `type` (same as the layer's) and
+`x`, `y`: the top-left corner before turning, **relative to the skin**. Colors are
+`"#rrggbb"` with an opacity from 0 to 1, angles are clockwise degrees.
 
-Two fields are changed on purpose:
+| Type      | Fields                                                                                                                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `text`    | `text` (lines separated by `\n`), `align` (`left`, `center`, `right`: the part of the text at `x`; missing means `left`), `font` (full name), `fontSize` (px), `color`, `opacity`, `angle` (around `x`, `y`) |
+| `shape`   | `shape` (`rect`, `circle`, `triangle`, `line`), `w`, `h` (0 for lines), `angle` (around the middle), `radius`, `fillColor`, `fillOpacity`, `strokeColor`, `strokeOpacity`, `strokeWidth`                     |
+| `image`   | `w`, `h` (of the shown part), `angle` (around the middle), `cropX`, `cropY`, `cropW`, `cropH` (picture pixels; no crop if 0), `tintColor`, `opacity`, `greyscale`                                            |
+| `rotator` | `w`, `h` (the picture's own size), `offsetX`, `offsetY` (turning point, from the picture's middle), `startAngle`, `rotationAngle`, `maxSpeed` (as for bars)                                                  |
+| `bar`     | `w`, `h`, `orientation` (`horizontal`, `vertical`), `flip`, `maxSpeed` (Mbps, network measures only; missing means 100), `barColor`, `barOpacity`, `solidColor`, `solidOpacity`                              |
 
-- **Images have no `src`.** Fabric would store the webview asset URL; the path
-  is in `imageSrc` instead and turned back into a URL with `convertFileSrc` on
-  load.
-- **`uiElements` has no `visible`.** The rotator helpers are shown only while
-  the layer is selected; they always load hidden.
+### `images`
+
+Written by the browser version, which has no file paths. Maps each `imageSrc` in
+use (e.g. `"image:mya1-x7"`) to a PNG data URL
+(`"data:image/png;base64,..."`). The Windows app writes these images to
+`images/` in its data folder when it opens the project, and points the layers at
+those files. The field exists only in files, never in undo or autosave snapshots.
 
 ## Limits
 
-- **Image paths are absolute.** Moving the project to another PC, or moving or
-  renaming the images, breaks them. Images are not copied next to the project.
-- **Fonts are stored by name only** (`fontFamily`). The font must be installed
+- **Image paths are absolute** in projects saved by the Windows app. Moving the project to another PC, or moving or
+  renaming the images, breaks them. Images are not copied next to the project. The browser
+  version can't read paths and asks for the images again; ones that aren't found
+  show a stand-in and keep their path.
+- **Fonts are stored by name only** (`font`). The font must be installed
   in the app's font folder on the machine that opens the project.
 - Nothing about the export dialog (skin name, author, scroll-resize) is saved.
 
+## Versions
+
+`parseProject` converts older versions (`readState`, `src/meters/fromFabric.ts`).
+
+- **3**: every layer has `meter`, relative to the skin. No Fabric data.
+- **2**: bar layers had `meter`, others Fabric.js `toObject()` data in `object`;
+  everything in canvas coordinates, with the skin's position in `background`.
+  Only written by development versions.
+- **1**: Fabric data for all layers. Rotator and shape settings were strings in
+  `properties`.
+
 ## Changing the format
 
-1. **Additive changes** (a new optional field) keep `version: 1`. Loading must
-   work when the field is missing (old files).
+1. **Additive changes** (a new optional field) keep the version. Loading must
+   work when the field is missing (old files): a new `meter` field gets the default
+   of its `new...()` function.
 2. **Anything else** (renaming, removing or re-meaning a field): bump
    `PROJECT_VERSION`, and in `parseProject` convert older versions to the new
    shape before returning, so old files keep opening. Never delete an older
    version's converter.
-3. Keep `src/services/__fixtures__/project-v1.rmproj` as it is. It is a v1 file
-   written by `serializeProject` (stub layers covering every layer type), and
-   its test must keep passing unchanged. For a new version, add a new fixture next
-   to it.
+3. Keep the files in `src/services/__fixtures__` as they are, and their tests
+   passing. For a new version, add a new fixture next to them.
 4. Update this document and add a line to `CHANGELOG.md`.
 
 The same snapshot (`LayerManager.getProjectSnapshot()`) is meant to back

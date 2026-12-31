@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
+import { ExportFormat, platform } from "@/platform";
 import type { SkinMetadata } from "@/services/SkinIniBuilder";
 
 interface ExportModalProps {
@@ -19,6 +20,7 @@ interface ExportModalProps {
   onExport: (
     metadata: SkinMetadata,
     allowScrollResize: boolean,
+    format: ExportFormat,
   ) => Promise<boolean>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -62,6 +64,18 @@ const FIELDS: { key: keyof SkinMetadata; label: string; hint?: string }[] = [
   { key: "description", label: "Description" },
 ];
 
+const FORMAT_LABELS: Record<ExportFormat, string> = {
+  folder: "Export",
+  zip: "Download .zip",
+  rmskin: "Download .rmskin",
+};
+
+const DESCRIPTIONS = {
+  tauri: "Enter details for your skin, then choose where to create its folder.",
+  browser:
+    "Enter details for your skin, then download it: a .zip with the skin folder, or a .rmskin that Rainmeter installs when you open it.",
+};
+
 const ExportModal: React.FC<ExportModalProps> = ({
   onExport,
   open,
@@ -76,8 +90,12 @@ const ExportModal: React.FC<ExportModalProps> = ({
     value: ExportSettings[K],
   ) => setSettings((prev) => ({ ...prev, [key]: value }));
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // The clicked button; Enter in a field counts as the first one.
+    const { submitter } = e.nativeEvent as SubmitEvent;
+    const format = ((submitter as HTMLButtonElement | null)?.value ||
+      platform.exportFormats[0]) as ExportFormat;
     if (nameMissing || exporting) return;
     storeSettings(settings);
     setExporting(true);
@@ -86,6 +104,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
       const exported = await onExport(
         { ...metadata, name: metadata.name.trim() },
         allowScrollResize,
+        format,
       );
       if (exported) onOpenChange(false);
     } finally {
@@ -95,14 +114,11 @@ const ExportModal: React.FC<ExportModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[26rem]">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>Export Rainmeter Skin</DialogTitle>
-            <DialogDescription>
-              Enter details for your skin, then choose where to create its
-              folder.
-            </DialogDescription>
+            <DialogDescription>{DESCRIPTIONS[platform.kind]}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             {FIELDS.map(({ key, label, hint }) => (
@@ -110,9 +126,9 @@ const ExportModal: React.FC<ExportModalProps> = ({
               // centered on the field alone.
               <div
                 key={key}
-                className="grid grid-cols-4 items-center gap-x-4 gap-y-1"
+                className="grid items-center gap-x-4 gap-y-1.5 sm:grid-cols-4 sm:gap-y-1"
               >
-                <Label htmlFor={`export-${key}`} className="text-right">
+                <Label htmlFor={`export-${key}`} className="sm:text-right">
                   {label}
                   {key === "name" && (
                     <span className="text-destructive">*</span>
@@ -120,14 +136,14 @@ const ExportModal: React.FC<ExportModalProps> = ({
                 </Label>
                 <Input
                   id={`export-${key}`}
-                  className="col-span-3"
+                  className="sm:col-span-3"
                   value={settings[key]}
                   onChange={(e) => update(key, e.target.value)}
                   required={key === "name"}
                   autoFocus={key === "name"}
                 />
                 {hint && (
-                  <p className="col-span-3 col-start-2 text-xs text-muted-foreground">
+                  <p className="text-xs sm:col-span-3 sm:col-start-2 text-muted-foreground">
                     {hint}
                   </p>
                 )}
@@ -144,16 +160,25 @@ const ExportModal: React.FC<ExportModalProps> = ({
               />
               <label
                 htmlFor="allowScrollResize"
-                className="text-sm font-medium leading-none"
+                className="cursor-pointer text-sm font-medium leading-none touch:py-3"
               >
-                Allow Mouse Scroll Resize
+                Allow mouse scroll resize
               </label>
             </div>
           </div>
-          <DialogFooter>
-            <Button type="submit" disabled={nameMissing || exporting}>
-              {exporting ? "Exporting…" : "Export"}
-            </Button>
+          {/* Reversed on wide screens, so the first (main) one is rightmost. */}
+          <DialogFooter className="flex-col gap-2 sm:flex-row-reverse sm:justify-start sm:space-x-0">
+            {platform.exportFormats.map((format, i) => (
+              <Button
+                key={format}
+                type="submit"
+                value={format}
+                variant={i === 0 ? "default" : "outline"}
+                disabled={nameMissing || exporting}
+              >
+                {exporting && i === 0 ? "Exporting…" : FORMAT_LABELS[format]}
+              </Button>
+            ))}
           </DialogFooter>
         </form>
       </DialogContent>

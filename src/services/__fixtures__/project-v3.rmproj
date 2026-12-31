@@ -1,0 +1,134 @@
+{
+  "version": 3,
+  "app": "rainmeter-editor",
+  "skin": {
+    "width": 450,
+    "height": 320,
+    "fill": "#202020"
+  },
+  "layers": [
+    {
+      "id": "Image1",
+      "type": "image",
+      "name": "Image1",
+      "visible": true,
+      "locked": false,
+      "measure": "",
+      "imageSrc": "C:/images/logo.png",
+      "meter": {
+        "type": "image",
+        "x": 100,
+        "y": 100,
+        "w": 200,
+        "h": 100,
+        "angle": 0
+      }
+    },
+    {
+      "id": "Text1",
+      "type": "text",
+      "name": "Text1",
+      "visible": true,
+      "locked": false,
+      "measure": "custom-text",
+      "imageSrc": "",
+      "meter": {
+        "type": "text",
+        "x": 70,
+        "y": 60,
+        "text": "Hello",
+        "font": "Nestor Bold",
+        "fontSize": 24,
+        "color": "#000000",
+        "opacity": 1,
+        "angle": 0
+      }
+    },
+    {
+      "id": "Clock1",
+      "type": "text",
+      "name": "Clock1",
+      "visible": false,
+      "locked": false,
+      "measure": "time-hour-minute-24",
+      "imageSrc": "",
+      "meter": {
+        "type": "text",
+        "x": 70,
+        "y": 90,
+        "text": "15:15",
+        "font": "Arial",
+        "fontSize": 24,
+        "color": "#000000",
+        "opacity": 1,
+        "angle": 0
+      }
+    },
+    {
+      "id": "Rotator1",
+      "type": "rotator",
+      "name": "Rotator1",
+      "visible": true,
+      "locked": true,
+      "measure": "rotator-time-second",
+      "imageSrc": "C:/images/hand.png",
+      "meter": {
+        "type": "rotator",
+        "x": 190,
+        "y": 100,
+        "w": 20,
+        "h": 100,
+        "offsetX": 0,
+        "offsetY": 0,
+        "startAngle": 0,
+        "rotationAngle": 90
+      }
+    },
+    {
+      "id": "Bar1",
+      "type": "bar",
+      "name": "Bar1",
+      "visible": true,
+      "locked": false,
+      "measure": "bar-cpu",
+      "imageSrc": "",
+      "meter": {
+        "type": "bar",
+        "x": 40,
+        "y": 210,
+        "w": 200,
+        "h": 50,
+        "orientation": "horizontal",
+        "flip": false,
+        "barColor": "#ffa500",
+        "barOpacity": 1,
+        "solidColor": "#000000",
+        "solidOpacity": 1
+      }
+    },
+    {
+      "id": "Rectangle1",
+      "type": "shape",
+      "name": "Rectangle1",
+      "visible": true,
+      "locked": false,
+      "measure": "",
+      "imageSrc": "",
+      "meter": {
+        "type": "shape",
+        "shape": "rect",
+        "x": 150,
+        "y": 100,
+        "w": 100,
+        "h": 100,
+        "angle": 0,
+        "radius": 0,
+        "fillColor": "#4a90d9",
+        "fillOpacity": 1,
+        "strokeColor": "#2c5f8a",
+        "strokeOpacity": 1,
+        "strokeWidth": 2
+      }
+    }
+  ]
+}
