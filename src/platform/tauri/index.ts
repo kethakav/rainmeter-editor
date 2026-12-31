@@ -17,6 +17,7 @@ import {
 } from "@/services/ProjectSerializer";
 import type { ConfirmOptions, ExportRequest, Platform } from "../types";
 import { checkForAppUpdates } from "./checkForAppUpdates";
+import { copyFont } from "./copyFont";
 import { fontSource, importFonts, listFonts } from "./fonts";
 
 const projectFilters = [
@@ -61,7 +62,7 @@ async function exportSkin({ folderName, build }: ExportRequest) {
   for (const src of fontsToCopy) {
     const path = fonts.find((font) => font.src === src)?.path;
     if (path && (await exists(path))) {
-      await copyFile(path, `${resourcesPath}/Fonts/${src}`);
+      await copyFont(path, `${resourcesPath}/Fonts/${src}`, src);
     }
   }
 
