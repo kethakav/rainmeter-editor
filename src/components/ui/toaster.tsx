@@ -12,7 +12,8 @@ export function Toaster() {
   const { toasts } = useToast()
 
   return (
-    <ToastProvider>
+    // A wide window has only ~45px above the toast, less than the default swipe of 50px.
+    <ToastProvider swipeDirection="up" swipeThreshold={24}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
