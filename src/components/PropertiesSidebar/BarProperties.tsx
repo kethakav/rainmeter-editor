@@ -1,6 +1,7 @@
 import { ColorField, OpacityField } from "./ColorField";
 import { useSelectedMeter } from "@/hooks/use-editor";
-import { BAR_MEASURES } from "@/services/measures";
+import { MaxSpeedField, SelectField } from "./MeasureFields";
+import { BAR_MEASURES, findBarMeasure } from "@/services/measures";
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -141,28 +142,19 @@ const BarLayerProperties: React.FC = () => {
         </div>
       </SidebarGroup>
       <SidebarSeparator />
-      <SidebarGroup className="py-0">
-        <SidebarGroupLabel>Bar Measure</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* Select Disk Measure */}
-          <Select
-            value={layer.measure}
-            onValueChange={setMeasure}
-            defaultValue="bar-cpu"
-          >
-            <SelectTrigger id="bar-measure" className="w-52 shadow-none">
-              <SelectValue placeholder="Select Bar Measure" />
-            </SelectTrigger>
-            <SelectContent>
-              {BAR_MEASURES.map((m) => (
-                <SelectItem key={m.id} value={m.id}>
-                  {m.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </SidebarGroup>
+      <SelectField
+        id="bar-measure"
+        label="Bar Measure"
+        value={layer.measure}
+        options={BAR_MEASURES}
+        onChange={setMeasure}
+      />
+      {findBarMeasure(layer.measure)?.category === "net" && (
+        <MaxSpeedField
+          value={bar.maxSpeed}
+          onChange={(maxSpeed) => change({ maxSpeed })}
+        />
+      )}
     </div>
   );
 };

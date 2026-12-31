@@ -14,6 +14,8 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [export] RAM measures (used in % or GB, free, total) and network measures (download, upload) for text, bars and rotators. Network bars and rotators have a "Full at" speed, 100 Mbps by default
+- [ui] Measure dropdowns in all panels come from the measure tables (`MeasureFields.tsx`)
 - [text] Left, center and right alignment (`StringAlign`): X is that side of the text, so changing values like clocks grow from there. Changing it leaves the text in place
 - [text] Text turns around its middle, like images and shapes, both with the handle and in the panel; it turned around its top-left corner
 - [text] Text is drawn inside its selection box again: it sat 5-8px too high at the default size, in every font, since the own canvas (193bc20). Exported positions were not affected

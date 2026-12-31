@@ -1,5 +1,10 @@
 import { useSelectedMeter } from "@/hooks/use-editor";
-import { ROTATOR_MEASURES, measuresIn } from "@/services/measures";
+import { MaxSpeedField, SelectField } from "./MeasureFields";
+import {
+  CATEGORY_NAMES,
+  ROTATOR_MEASURES,
+  measuresIn,
+} from "@/services/measures";
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -12,13 +17,6 @@ import {
   UnfoldHorizontal,
   UnfoldVertical,
 } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
 import { Button } from "../ui/button";
 import { changeSelectedImage } from "@/services/imageActions";
 
@@ -26,14 +24,20 @@ import { changeSelectedImage } from "@/services/imageActions";
 const FIRST_MEASURE: Record<string, string> = {
   time: "rotator-time-second",
   cpu: "rotator-cpu-average",
+  ram: "rotator-ram-usage",
+  net: "rotator-net-download",
   disk: "rotator-disk-c-usage",
 };
+
+const MEASURE_TYPES = (["time", "cpu", "ram", "net", "disk"] as const).map(
+  (id) => ({ id, label: CATEGORY_NAMES[id] }),
+);
 
 const RotatorLayerProperties: React.FC = () => {
   const selected = useSelectedMeter("rotator");
   if (!selected) return null;
   const { layer, meter, change, setMeasure } = selected;
-  const measureType =
+  const category =
     ROTATOR_MEASURES.find((m) => m.id === layer.measure)?.category ?? "time";
 
   return (
@@ -123,84 +127,25 @@ const RotatorLayerProperties: React.FC = () => {
         </div>
       </SidebarGroup>
       <SidebarSeparator />
-      <SidebarGroup className="pb-0">
-        <SidebarGroupLabel>Measure Type</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* Select Measure Type */}
-          <Select
-            value={measureType}
-            onValueChange={(type) => setMeasure(FIRST_MEASURE[type])}
-          >
-            <SelectTrigger id="measure-select" className="w-52 shadow-none">
-              <SelectValue placeholder="Select Measure Type" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="time">Time</SelectItem>
-              <SelectItem value="cpu">CPU</SelectItem>
-              <SelectItem value="disk">Disk</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </SidebarGroup>
-      {measureType === "time" && (
-        <SidebarGroup className="pb-0">
-          <SidebarGroupLabel>Time Measure</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select Measure Category */}
-            <Select value={layer.measure} onValueChange={setMeasure}>
-              <SelectTrigger id="category-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select Time Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {measuresIn(ROTATOR_MEASURES, "time").map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
-      )}
-      {measureType === "cpu" && (
-        <SidebarGroup className="pb-0">
-          <SidebarGroupLabel>CPU Measure</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select Measure Category */}
-            <Select value={layer.measure} onValueChange={setMeasure}>
-              <SelectTrigger id="category-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select CPU Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {measuresIn(ROTATOR_MEASURES, "cpu").map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
-      )}
-      {measureType === "disk" && (
-        <SidebarGroup className="pb-0">
-          <SidebarGroupLabel>Disk Measure</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select Measure Category */}
-            <Select value={layer.measure} onValueChange={setMeasure}>
-              <SelectTrigger id="category-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select Disk Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {measuresIn(ROTATOR_MEASURES, "disk").map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
+      <SelectField
+        id="measure-select"
+        label="Measure Type"
+        value={category}
+        options={MEASURE_TYPES}
+        onChange={(type) => setMeasure(FIRST_MEASURE[type])}
+      />
+      <SelectField
+        id="category-select"
+        label={`${CATEGORY_NAMES[category]} Measure`}
+        value={layer.measure}
+        options={measuresIn(ROTATOR_MEASURES, category)}
+        onChange={setMeasure}
+      />
+      {category === "net" && (
+        <MaxSpeedField
+          value={meter.maxSpeed}
+          onChange={(maxSpeed) => change({ maxSpeed })}
+        />
       )}
     </div>
   );

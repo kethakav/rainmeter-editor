@@ -15,6 +15,8 @@ export interface BarMeter {
   orientation: BarOrientation;
   /** Fill from the opposite end. */
   flip: boolean;
+  /** Network bars: the speed that fills them, in megabits per second. */
+  maxSpeed: number;
   /** Filled part (BarColor): "#rrggbb" and 0-1. */
   barColor: string;
   barOpacity: number;
@@ -34,6 +36,7 @@ export const newBar = (x: number, y: number): BarMeter => ({
   h: 50,
   orientation: "horizontal",
   flip: false,
+  maxSpeed: 100,
   barColor: "#ffa500",
   barOpacity: 1,
   solidColor: "#000000",

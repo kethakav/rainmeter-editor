@@ -423,7 +423,11 @@ export function buildSkinIni(
       const def = findTextMeasure(layer.measure);
       if (!def && layer.measure !== "custom-text") continue;
       const text = def?.text ?? meter.text.replace(/\r?\n/g, "#CRLF#");
-      const options = { ...textOptions(meter, font), Text: text };
+      const options = {
+        ...textOptions(meter, font),
+        ...def?.format,
+        Text: text,
+      };
       addMeter(layer, "String", options, def?.sections(base));
       if (font) fontsToCopy.add(font.src);
     } else if (meter.type === "image") {
@@ -441,10 +445,11 @@ export function buildSkinIni(
       if (def.valueRemainder !== undefined) {
         options.ValueRemainder = String(def.valueRemainder);
       }
-      addMeter(layer, "Rotator", options, def.sections(base));
+      addMeter(layer, "Rotator", options, def.sections(base, meter));
     } else if (meter.type === "bar") {
       const def = findBarMeasure(layer.measure);
-      if (def) addMeter(layer, "Bar", barOptions(meter), def.sections(base));
+      if (def)
+        addMeter(layer, "Bar", barOptions(meter), def.sections(base, meter));
     } else {
       addMeter(layer, "Shape", shapeOptions(meter, name));
     }

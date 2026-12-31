@@ -16,6 +16,8 @@ export interface RotatorMeter {
   /** Degrees, clockwise: at 0%, and the turn from there to 100%. */
   startAngle: number;
   rotationAngle: number;
+  /** Network rotators: the speed that is 100%, in megabits per second. */
+  maxSpeed: number;
 }
 
 export const newRotator = (
@@ -31,6 +33,7 @@ export const newRotator = (
   offsetY: 0,
   startAngle: 0,
   rotationAngle: 90,
+  maxSpeed: 100,
 });
 
 /** The turning point, relative to the skin. */

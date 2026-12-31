@@ -1,7 +1,8 @@
 import { ColorField, OpacityField } from "./ColorField";
 import { alignText, turnText } from "@/meters/text";
 import { useSelectedMeter } from "@/hooks/use-editor";
-import { TEXT_MEASURES, measuresIn } from "@/services/measures";
+import { SelectField } from "./MeasureFields";
+import { CATEGORY_NAMES, TEXT_MEASURES, measuresIn } from "@/services/measures";
 import React, { useEffect, useState } from "react";
 import { localFontManager } from "@/services/LocalFontManager";
 import { SingleFontLoad } from "@/services/singleFontLoad";
@@ -30,8 +31,24 @@ const FIRST_MEASURE: Record<string, string> = {
   time: "time-hour-minute-24",
   date: "date-yyyy-mm-dd",
   cpu: "cpu-average",
+  ram: "ram-used-percent",
+  net: "net-download",
   disk: "disk-c-label",
 };
+
+const MEASURE_TYPES = [
+  { id: "custom-text", label: "Custom Text" },
+  { id: "time-date", label: "Time/Date" },
+  { id: "cpu", label: CATEGORY_NAMES.cpu },
+  { id: "ram", label: CATEGORY_NAMES.ram },
+  { id: "net", label: CATEGORY_NAMES.net },
+  { id: "disk", label: CATEGORY_NAMES.disk },
+];
+
+const TIME_OR_DATE = [
+  { id: "time", label: CATEGORY_NAMES.time },
+  { id: "date", label: CATEGORY_NAMES.date },
+];
 
 const ALIGNMENTS = [
   { align: "left", label: "Align left", Icon: AlignLeft },
@@ -232,125 +249,30 @@ const TextLayerProperties: React.FC = () => {
         </div>
       </SidebarGroup>
       <SidebarSeparator />
-      <SidebarGroup className="pb-0">
-        <SidebarGroupLabel>Measure Type</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* Select Measure Type */}
-          <Select
-            value={measureType}
-            onValueChange={(type) => setMeasure(FIRST_MEASURE[type])}
-          >
-            <SelectTrigger id="measure-select" className="w-52 shadow-none">
-              <SelectValue placeholder="Custom Text" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="custom-text">Custom Text</SelectItem>
-              <SelectItem value="time-date">Time/Date</SelectItem>
-              <SelectItem value="cpu">CPU</SelectItem>
-              <SelectItem value="disk">Disk</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </SidebarGroup>
+      <SelectField
+        id="measure-select"
+        label="Measure Type"
+        value={measureType}
+        options={MEASURE_TYPES}
+        onChange={(type) => setMeasure(FIRST_MEASURE[type])}
+      />
       {measureType === "time-date" && (
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>Time/Date</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select Measure Category */}
-            <Select
-              value={category}
-              onValueChange={(type) => setMeasure(FIRST_MEASURE[type])}
-            >
-              <SelectTrigger id="category-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="time">Time</SelectItem>
-                <SelectItem value="date">Date</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
+        <SelectField
+          id="category-select"
+          label="Time/Date"
+          value={category}
+          options={TIME_OR_DATE}
+          onChange={(type) => setMeasure(FIRST_MEASURE[type])}
+        />
       )}
-      {category === "time" && (
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>Time Measure</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select Time Measure */}
-            <Select value={layer.measure} onValueChange={setMeasure}>
-              <SelectTrigger id="time-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select Time Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {measuresIn(TEXT_MEASURES, "time").map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
-      )}
-      {category === "date" && (
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>Date Measure</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select Date Measure */}
-            <Select value={layer.measure} onValueChange={setMeasure}>
-              <SelectTrigger id="date-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select Date Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {measuresIn(TEXT_MEASURES, "date").map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
-      )}
-      {measureType === "cpu" && (
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>CPU Measure</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select CPU Measure */}
-            <Select value={layer.measure} onValueChange={setMeasure}>
-              <SelectTrigger id="cpu-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select CPU Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {measuresIn(TEXT_MEASURES, "cpu").map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
-      )}
-      {measureType === "disk" && (
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>Disk Measure</SidebarGroupLabel>
-          <div className="flex space-x-4 px-2 py-2">
-            {/* Select Disk Measure */}
-            <Select value={layer.measure} onValueChange={setMeasure}>
-              <SelectTrigger id="disk-select" className="w-52 shadow-none">
-                <SelectValue placeholder="Select Disk Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {measuresIn(TEXT_MEASURES, "disk").map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SidebarGroup>
+      {category && (
+        <SelectField
+          id={`${category}-select`}
+          label={`${CATEGORY_NAMES[category]} Measure`}
+          value={layer.measure}
+          options={measuresIn(TEXT_MEASURES, category)}
+          onChange={setMeasure}
+        />
       )}
     </div>
   );

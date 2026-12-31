@@ -13,6 +13,7 @@ import { newRotator } from "@/meters/rotator";
 import { newShape, ShapeMeter } from "@/meters/shape";
 import { newText, TextMeter } from "@/meters/text";
 import type { ShapeSubType } from "@/types/layers";
+import { sampleText } from "./sampleText";
 import { BAR_MEASURES, ROTATOR_MEASURES, TEXT_MEASURES } from "./measures";
 
 const metadata = {
@@ -266,7 +267,7 @@ describe("buildSkinIni", () => {
 
   it("exports bar measures", async () => {
     const { ini } = buildSkinIni(
-      [barLayer("CpuBar", "bar-cpu"), barLayer("DiskBar", "bar-disk")],
+      BAR_MEASURES.map((m, i) => barLayer(`Bar${i}`, m.id, { maxSpeed: 50 })),
       skin,
       [],
       metadata,
@@ -318,6 +319,25 @@ describe("buildSkinIni", () => {
       false,
     );
     await expect(ini).toMatchFileSnapshot(snap("shapes"));
+  });
+
+  it("writes the network maximum in bits, for meters that need it", () => {
+    const { ini } = buildSkinIni(
+      [
+        barLayer("Bar", "bar-net-download", { maxSpeed: 250 }),
+        textLayer("Text", "net-download"),
+      ],
+      skin,
+      [],
+      metadata,
+      false,
+    );
+    expect(ini.match(/MaxValue=\d+/g)).toEqual(["MaxValue=250000000"]);
+  });
+
+  it("has sample text for every text measure", () => {
+    const missing = TEXT_MEASURES.filter((m) => !sampleText(m.id));
+    expect(missing).toEqual([]);
   });
 
   it("has unique measure IDs", () => {

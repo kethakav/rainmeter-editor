@@ -50,10 +50,10 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 
 ### Adding a new measure
 
-1. Add an entry to the right table in `src/services/measures.ts` (ID, label, category, sections; text measures also set the meter `text`). This adds it to the panel dropdown and the export.
+1. Add an entry to the right table in `src/services/measures.ts` (ID, label, category, sections; text measures also set the meter `text` and, for numbers, `format`). This adds it to the panel dropdown and the export.
 2. If the layer shows sample text on the canvas, add the ID to `src/services/sampleText.ts`.
 3. Run `npm test -- -u`: the tests export every table entry, so a new snapshot section appears. Review the `.ini` diff.
-4. A new category (e.g. RAM) also needs its `SelectItem` in the panel's category dropdown.
+4. A new category also needs a name in `CATEGORY_NAMES` and an entry in `FIRST_MEASURE` and `MEASURE_TYPES` of the text and rotator panels.
 
 ## Export snapshot tests
 

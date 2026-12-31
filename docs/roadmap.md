@@ -22,6 +22,8 @@ Based on a review of the `rainmeter-editor` codebase (specifically `ExportToINI.
 
 - **Time/Date**: Various formatting options (12/24hr, full date, etc.).
 - **CPU**: Average usage and per-core usage.
+- **RAM**: Used (% or size), free and total.
+- **Network**: Download and upload speed.
 - **FreeDiskSpace**: Total, used, and free space for the C: drive.
 
 ### 4. Export System
@@ -39,7 +41,7 @@ Rainmeter is vastly more powerful than what is currently implemented in the edit
 ### Missing Native Features
 
 - **Meters**: Histogram, Line chart, Bitmap, and Button.
-- **Measures**: NetIn/NetOut (Network), PhysicalMemory/SwapMemory (RAM), Uptime.
+- **Measures**: SwapMemory, Uptime.
 
 ### Missing Advanced Features
 
@@ -59,7 +61,7 @@ To bridge the gap between your editor and Rainmeter's full potential, I recommen
 
 ### Priority 1: High Demand & Easy Implementation
 
-1. **RAM & Network Measures**: Expand the dropdowns for String, Bar, and Rotator meters to include RAM Usage, Network Download (NetIn), and Network Upload (NetOut). These are native Rainmeter measures and very easy to add to `ExportToINI.ts`.
+1. ~~**RAM & Network Measures**~~: Done, for text, bars and rotators.
 2. **Global Variable Manager**: Create a panel where users can define variables (e.g., `#MainColor# = 255,255,255`). Allow them to assign these variables to elements instead of static colors.
 
 ### Priority 2: Interactivity

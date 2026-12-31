@@ -56,8 +56,8 @@ Shaped like Rainmeter's meters. The exact fields are the `...Meter` types in
 | `text`    | `text` (lines separated by `\n`), `align` (`left`, `center`, `right`: the part of the text at `x`; missing means `left`), `font` (full name), `fontSize` (px), `color`, `opacity`, `angle` (around `x`, `y`) |
 | `shape`   | `shape` (`rect`, `circle`, `triangle`, `line`), `w`, `h` (0 for lines), `angle` (around the middle), `radius`, `fillColor`, `fillOpacity`, `strokeColor`, `strokeOpacity`, `strokeWidth`                     |
 | `image`   | `w`, `h`, `angle` (around the middle)                                                                                                                                                                        |
-| `rotator` | `w`, `h` (the picture's own size), `offsetX`, `offsetY` (turning point, from the picture's middle), `startAngle`, `rotationAngle`                                                                            |
-| `bar`     | `w`, `h`, `orientation` (`horizontal`, `vertical`), `flip`, `barColor`, `barOpacity`, `solidColor`, `solidOpacity`                                                                                           |
+| `rotator` | `w`, `h` (the picture's own size), `offsetX`, `offsetY` (turning point, from the picture's middle), `startAngle`, `rotationAngle`, `maxSpeed` (as for bars)                                                  |
+| `bar`     | `w`, `h`, `orientation` (`horizontal`, `vertical`), `flip`, `maxSpeed` (Mbps, network measures only; missing means 100), `barColor`, `barOpacity`, `solidColor`, `solidOpacity`                              |
 
 ### `images`
 
