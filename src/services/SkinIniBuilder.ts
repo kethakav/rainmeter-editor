@@ -256,6 +256,8 @@ function fontOptions(name: string, font: ExportFont | undefined) {
   };
 }
 
+const STRING_ALIGN = { left: "Left", center: "Center", right: "Right" };
+
 const textOptions = (m: TextMeter, font: ExportFont | undefined) => {
   const { FontFace, StringStyle } = fontOptions(m.font, font);
   return {
@@ -265,6 +267,7 @@ const textOptions = (m: TextMeter, font: ExportFont | undefined) => {
     StringStyle,
     X: scaledInt(m.x),
     Y: scaledInt(m.y),
+    ...(m.align === "left" ? {} : { StringAlign: STRING_ALIGN[m.align] }),
     Angle: radians(m.angle),
     AntiAlias: "1",
   };

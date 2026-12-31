@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { drawText, newText } from "./text";
+import { bounds, turnAroundMiddle } from "./frame";
+import { drawText, newText, textFrame } from "./text";
 
 // Like a real canvas, the ascent depends on the current baseline.
 function fakeContext(textBaseline: CanvasTextBaseline) {
@@ -31,5 +32,30 @@ describe("drawText", () => {
       { y: 20, baseline: "alphabetic" },
       { y: 45, baseline: "alphabetic" },
     ]);
+  });
+});
+
+describe("alignment", () => {
+  // 50 x 25 with the fake font.
+  const text = { ...newText(100, 10, "hello", "Arial") };
+  const { ctx } = fakeContext("alphabetic");
+
+  it("puts X at the left, middle or right of the text", () => {
+    const left = (align: "left" | "center" | "right") =>
+      textFrame(ctx, { ...text, align }).x;
+    expect([left("left"), left("center"), left("right")]).toEqual([
+      100, 75, 50,
+    ]);
+  });
+
+  it("turning moves X/Y, not the frame's corner, and keeps the middle", () => {
+    for (const align of ["center", "right"] as const) {
+      const before = { ...text, align };
+      const frame = textFrame(ctx, before);
+      const after = { ...before, ...turnAroundMiddle(frame, 90, before) };
+      const [a, b] = [bounds(frame), bounds(textFrame(ctx, after))];
+      expect(b.x + b.w / 2).toBeCloseTo(a.x + a.w / 2, 0);
+      expect(b.y + b.h / 2).toBeCloseTo(a.y + a.h / 2);
+    }
   });
 });

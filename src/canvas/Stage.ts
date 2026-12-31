@@ -10,7 +10,7 @@ import {
   framePoint,
   Point,
 } from "@/meters/frame";
-import { layoutText, cssFont } from "@/meters/text";
+import { alignFraction, cssFont, layoutText } from "@/meters/text";
 import { pivot } from "@/meters/rotator";
 import { getImage } from "@/services/imageCache";
 import { layerManager } from "@/services/LayerManager";
@@ -528,7 +528,10 @@ export class Stage {
       return;
     }
     if (handle.kind === "turn") {
-      layerManager.updateMeter(id, turn(frame, from, to, e.shiftKey ? 15 : 1));
+      layerManager.updateMeter(
+        id,
+        turn(frame, from, to, e.shiftKey ? 15 : 1, meter),
+      );
       return;
     }
     if (meter.type === "text" || meter.type === "rotator") return;
@@ -617,7 +620,9 @@ export class Stage {
       left: `${x + meter.x * zoom}px`,
       top: `${y + meter.y * zoom}px`,
       transformOrigin: "0 0",
-      transform: `rotate(${meter.angle}deg) scale(${zoom})`,
+      // The last step puts the text's start, middle or end on X.
+      transform: `rotate(${meter.angle}deg) scale(${zoom}) translateX(${-100 * alignFraction(meter.align)}%)`,
+      textAlign: meter.align,
       font: cssFont(meter),
       lineHeight: `${lineHeight}px`,
       color: meter.color,

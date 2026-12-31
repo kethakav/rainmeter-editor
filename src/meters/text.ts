@@ -1,14 +1,21 @@
 // Text layers: Rainmeter's String meter.
 import { cssColor } from "./color";
-import { Frame, turnAroundMiddle } from "./frame";
+import { Frame, framePoint, turnAroundMiddle } from "./frame";
+
+export type TextAlign = "left" | "center" | "right";
 
 export interface TextMeter {
   type: "text";
-  /** Top-left corner, relative to the skin; also the point the text turns around. */
+  /**
+   * Top of the text, at its left, middle or right depending on `align`, relative
+   * to the skin. Also the point the text turns around.
+   */
   x: number;
   y: number;
   /** Lines are separated by "\n". */
   text: string;
+  /** Which part of the text stays at `x` when its length changes. */
+  align: TextAlign;
   /** Full font name, e.g. "JetBrains Mono Bold". */
   font: string;
   /** In pixels. Rainmeter's FontSize is in points: 1pt = 4/3px. */
@@ -29,6 +36,7 @@ export const newText = (
   x: Math.round(x),
   y: Math.round(y),
   text,
+  align: "left",
   font,
   fontSize: 24,
   color: "#000000",
@@ -64,24 +72,44 @@ export function layoutText(ctx: TextContext, m: TextMeter) {
   };
 }
 
+/** How far along the text's width `x` is, from 0 to 1. */
+export const alignFraction = (align: TextAlign) =>
+  ({ left: 0, center: 0.5, right: 1 })[align];
+
 export function textFrame(ctx: TextContext, m: TextMeter): Frame {
   const { w, h } = layoutText(ctx, m);
-  return { x: m.x, y: m.y, w, h, angle: m.angle, anchor: { x: m.x, y: m.y } };
+  const before = w * alignFraction(m.align);
+  // Rainmeter puts the left edge on a whole pixel.
+  const x = m.x - Math.floor(before);
+  const anchor = { x: x + before, y: m.y };
+  return { x, y: m.y, w, h, angle: m.angle, anchor };
 }
 
 let measuring: CanvasRenderingContext2D | undefined;
 
-/** Turn text around its middle, for the properties panel (which has no canvas). */
-export function turnText(m: TextMeter, angle: number) {
+/** The frame, for the properties panel (which has no canvas). */
+function measuredFrame(m: TextMeter): Frame {
   measuring ??= document.createElement("canvas").getContext("2d")!;
-  return turnAroundMiddle(textFrame(measuring, m), angle);
+  return textFrame(measuring, m);
+}
+
+/** Turn text around its middle. */
+export const turnText = (m: TextMeter, angle: number) =>
+  turnAroundMiddle(measuredFrame(m), angle, m);
+
+/** Change the alignment and leave the text where it is, by moving X/Y. */
+export function alignText(m: TextMeter, align: TextAlign) {
+  if (align === m.align) return {};
+  const { x, y } = framePoint(measuredFrame(m), alignFraction(align), 0);
+  return { align, x: Math.round(x), y: Math.round(y) };
 }
 
 export function drawText(ctx: CanvasRenderingContext2D, m: TextMeter) {
   const { lines, ascent, lineHeight } = layoutText(ctx, m);
-  ctx.translate(m.x, m.y);
+  const { anchor } = textFrame(ctx, m);
+  ctx.translate(anchor.x, anchor.y);
   ctx.rotate((m.angle * Math.PI) / 180);
-  ctx.textAlign = "left";
+  ctx.textAlign = m.align;
   ctx.fillStyle = cssColor(m.color, m.opacity);
   lines.forEach((line, i) => ctx.fillText(line, 0, ascent + i * lineHeight));
 }

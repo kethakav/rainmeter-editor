@@ -22,6 +22,7 @@ const EXAMPLES: { [T in Meter["type"]]: Extract<Meter, { type: T }> } = {
 };
 
 const CHOICES: Record<string, readonly unknown[]> = {
+  align: ["left", "center", "right"],
   orientation: ["horizontal", "vertical"],
   shape: ["rect", "circle", "triangle", "line"],
 };

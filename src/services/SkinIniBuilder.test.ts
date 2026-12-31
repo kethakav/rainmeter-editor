@@ -153,6 +153,17 @@ describe("buildSkinIni", () => {
     expect(ini).toContain("\nText=one#CRLF#two\n");
   });
 
+  it("exports the alignment, except the default", () => {
+    const texts = (["left", "center", "right"] as const).map((align) =>
+      textLayer(align, "custom-text", { align }),
+    );
+    const { ini } = buildSkinIni(texts, skin, [], metadata, false);
+    expect(ini.match(/StringAlign=\w+/g)).toEqual([
+      "StringAlign=Center",
+      "StringAlign=Right",
+    ]);
+  });
+
   it("exports every text measure", async () => {
     const measures = TEXT_MEASURES.map((m) => m.id);
     const layers = measures.map((m, i) =>

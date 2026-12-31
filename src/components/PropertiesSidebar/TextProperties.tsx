@@ -1,5 +1,5 @@
 import { ColorField, OpacityField } from "./ColorField";
-import { turnText } from "@/meters/text";
+import { alignText, turnText } from "@/meters/text";
 import { useSelectedMeter } from "@/hooks/use-editor";
 import { TEXT_MEASURES, measuresIn } from "@/services/measures";
 import React, { useEffect, useState } from "react";
@@ -18,7 +18,7 @@ import {
   SidebarSeparator,
 } from "../ui/sidebar";
 import PropertyInput from "../customUI/PropertyInput";
-import { Axis3D, Type } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Axis3D, Type } from "lucide-react";
 import { Button } from "../ui/button";
 import { platform } from "@/platform";
 import { useToast } from "@/hooks/use-toast";
@@ -32,6 +32,12 @@ const FIRST_MEASURE: Record<string, string> = {
   cpu: "cpu-average",
   disk: "disk-c-label",
 };
+
+const ALIGNMENTS = [
+  { align: "left", label: "Align left", Icon: AlignLeft },
+  { align: "center", label: "Align center", Icon: AlignCenter },
+  { align: "right", label: "Align right", Icon: AlignRight },
+] as const;
 
 const TextLayerProperties: React.FC = () => {
   const selected = useSelectedMeter("text");
@@ -139,6 +145,32 @@ const TextLayerProperties: React.FC = () => {
             onChange={(value) => change(turnText(meter, Number(value)))}
           />
         </div>
+      </SidebarGroup>
+      <SidebarSeparator />
+      <SidebarGroup>
+        <SidebarGroupLabel>Alignment</SidebarGroupLabel>
+        <div className="flex space-x-2 px-2 py-2">
+          {ALIGNMENTS.map(({ align, label, Icon }) => (
+            <Button
+              key={align}
+              id={`text-align-${align}`}
+              variant={meter.align === align ? "default" : "outline"}
+              size="icon"
+              className="shadow-none"
+              aria-label={label}
+              aria-pressed={meter.align === align}
+              title={label}
+              onClick={() => change(alignText(meter, align))}
+            >
+              <Icon />
+            </Button>
+          ))}
+        </div>
+        <p className="px-2 text-xs text-muted-foreground">
+          {meter.align === "left" && "X is the left edge. Text grows right."}
+          {meter.align === "center" && "X is the middle. Text grows both ways."}
+          {meter.align === "right" && "X is the right edge. Text grows left."}
+        </p>
       </SidebarGroup>
       <SidebarSeparator />
       <SidebarGroup>

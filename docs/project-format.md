@@ -51,13 +51,13 @@ Shaped like Rainmeter's meters. The exact fields are the `...Meter` types in
 `x`, `y`: the top-left corner before turning, **relative to the skin**. Colors are
 `"#rrggbb"` with an opacity from 0 to 1, angles are clockwise degrees.
 
-| Type      | Fields                                                                                                                                                                                   |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `text`    | `text` (lines separated by `\n`), `font` (full name), `fontSize` (px), `color`, `opacity`, `angle` (around the top-left corner)                                                          |
-| `shape`   | `shape` (`rect`, `circle`, `triangle`, `line`), `w`, `h` (0 for lines), `angle` (around the middle), `radius`, `fillColor`, `fillOpacity`, `strokeColor`, `strokeOpacity`, `strokeWidth` |
-| `image`   | `w`, `h`, `angle` (around the middle)                                                                                                                                                    |
-| `rotator` | `w`, `h` (the picture's own size), `offsetX`, `offsetY` (turning point, from the picture's middle), `startAngle`, `rotationAngle`                                                        |
-| `bar`     | `w`, `h`, `orientation` (`horizontal`, `vertical`), `flip`, `barColor`, `barOpacity`, `solidColor`, `solidOpacity`                                                                       |
+| Type      | Fields                                                                                                                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `text`    | `text` (lines separated by `\n`), `align` (`left`, `center`, `right`: the part of the text at `x`; missing means `left`), `font` (full name), `fontSize` (px), `color`, `opacity`, `angle` (around `x`, `y`) |
+| `shape`   | `shape` (`rect`, `circle`, `triangle`, `line`), `w`, `h` (0 for lines), `angle` (around the middle), `radius`, `fillColor`, `fillOpacity`, `strokeColor`, `strokeOpacity`, `strokeWidth`                     |
+| `image`   | `w`, `h`, `angle` (around the middle)                                                                                                                                                                        |
+| `rotator` | `w`, `h` (the picture's own size), `offsetX`, `offsetY` (turning point, from the picture's middle), `startAngle`, `rotationAngle`                                                                            |
+| `bar`     | `w`, `h`, `orientation` (`horizontal`, `vertical`), `flip`, `barColor`, `barOpacity`, `solidColor`, `solidOpacity`                                                                                           |
 
 ### `images`
 

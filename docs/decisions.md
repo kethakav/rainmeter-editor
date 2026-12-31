@@ -73,7 +73,9 @@ drifted apart. `docs/canvas-research.md` compares the alternatives.
 - **Text is stored with Rainmeter's turning point but turned around its middle.**
   Rainmeter turns a String around its X/Y, so that is what the layer holds and the
   exporter writes. Turning in the editor also moves X/Y (`turnAroundMiddle`) to keep
-  the middle still, so a turned text's X/Y change with its angle.
+  the middle still, so a turned text's X/Y change with its angle. X is the text's
+  left, middle or right depending on its alignment, so `frame.x` and `meter.x`
+  differ: move text by changing `meter.x`, never by setting it to `frame.x`.
 - **Text is edited in a real text field** laid over the canvas, which brings
   selection, phone keyboards and input methods for free.
 

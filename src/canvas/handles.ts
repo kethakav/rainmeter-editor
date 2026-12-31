@@ -117,17 +117,22 @@ export function turn(
   from: Point,
   to: Point,
   step = 1,
+  position: Point = frame,
 ): Point & { angle: number } {
   const middle = framePoint(frame, 0.5, 0.5);
   const direction = (p: Point) =>
     (Math.atan2(p.y - middle.y, p.x - middle.x) * 180) / Math.PI;
   const angle = frame.angle + direction(to) - direction(from);
   const snapped = Math.round(angle / step) * step;
-  const next = turnAroundMiddle(frame, ((snapped % 360) + 360) % 360);
+  const next = turnAroundMiddle(frame, ((snapped % 360) + 360) % 360, position);
   // Dragging gives whole pixels, but doesn't touch positions that stay.
   const whole = (to: number, from: number) =>
     to === from ? to : Math.round(to);
-  return { ...next, x: whole(next.x, frame.x), y: whole(next.y, frame.y) };
+  return {
+    ...next,
+    x: whole(next.x, position.x),
+    y: whole(next.y, position.y),
+  };
 }
 
 export { movePivot };
