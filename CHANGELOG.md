@@ -15,6 +15,7 @@ behavior changed: scan the area tags, then `git show <hash>`.
 ## Unreleased
 
 - [ui] New look in light and dark, after the website's pictures of the app: panels and pill-shaped bars float over the canvas, black instead of red, filled fields, the new logo, Instrument Sans (bundled; no more fonts from Google). Theme, Reddit, Discord, bug report and version moved to the layer panel's footer; "Import Project"/"Save Project"/"New Project" are now Open, Save and New
+- [ui] New app icon with the logo (`src-tauri/icons`)
 - [ui] Properties panels start with what a layer shows, then font, color, size and position (`Section.tsx`, `FrameFields.tsx`); text alignment sits beside the angle
 - [canvas] The canvas fills the window behind the panels; Zoom to Fit and the zoom buttons use the part they leave free
 - [ui] Bigger controls on touch screens (`touch:` in Tailwind); long file names no longer push the Choose button out of the missing-images dialog
