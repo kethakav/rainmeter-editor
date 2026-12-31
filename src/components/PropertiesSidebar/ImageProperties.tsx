@@ -1,13 +1,20 @@
+import { ImageUp } from "lucide-react";
 import { useSelectedMeter } from "@/hooks/use-editor";
-import PropertyInput from "../customUI/PropertyInput";
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarSeparator,
-} from "../ui/sidebar";
-import { Axis3D } from "lucide-react";
 import { changeSelectedImage } from "@/services/imageActions";
-import { Button } from "../ui/button";
+import { AngleField, PositionFields, SizeFields } from "./FrameFields";
+import { FieldPair, Section } from "./Section";
+
+/** Picks another picture, for images and rotators. */
+export const ChangeImageButton: React.FC<{ label: string }> = ({ label }) => (
+  <button
+    type="button"
+    onClick={() => void changeSelectedImage()}
+    className="field justify-center gap-2 px-2 font-medium"
+  >
+    <ImageUp className="h-4 w-4 shrink-0" />
+    {label}
+  </button>
+);
 
 const ImageLayerProperties: React.FC = () => {
   const selected = useSelectedMeter("image");
@@ -15,76 +22,24 @@ const ImageLayerProperties: React.FC = () => {
   const { meter, change } = selected;
 
   return (
-    <div>
-      <SidebarGroup>
-        <SidebarGroupLabel>Image Properties</SidebarGroupLabel>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Image</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* Source */}
-          <Button
-            variant="outline"
-            onClick={() => void changeSelectedImage()}
-            className="shadow-none"
-          >
-            Change Image
-          </Button>
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Transform</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* X Position */}
-          <PropertyInput
-            id="image-x"
-            label="X"
-            value={String(meter.x)}
-            onChange={(value) => change({ x: Number(value) })}
+    <>
+      <Section label="Picture">
+        <ChangeImageButton label="Change image" />
+      </Section>
+      <Section label="Size">
+        <SizeFields prefix="image" value={meter} onChange={change} />
+      </Section>
+      <Section label="Position">
+        <PositionFields prefix="image" value={meter} onChange={change} />
+        <FieldPair>
+          <AngleField
+            prefix="image"
+            value={meter.angle}
+            onChange={(angle) => change({ angle })}
           />
-
-          {/* Y Position */}
-          <PropertyInput
-            id="image-y"
-            label="Y"
-            value={String(meter.y)}
-            onChange={(value) => change({ y: Number(value) })}
-          />
-        </div>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* Width */}
-          <PropertyInput
-            id="image-width"
-            label="W"
-            min={1}
-            value={String(meter.w)}
-            onChange={(value) => change({ w: Number(value) })}
-          />
-
-          {/* Height */}
-          <PropertyInput
-            id="image-height"
-            label="H"
-            min={1}
-            value={String(meter.h)}
-            onChange={(value) => change({ h: Number(value) })}
-          />
-        </div>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* Rotation */}
-          <PropertyInput
-            id="image-rotation"
-            label="Rotation"
-            icon={Axis3D}
-            value={String(meter.angle)}
-            onChange={(value) => change({ angle: Number(value) })}
-          />
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-    </div>
+        </FieldPair>
+      </Section>
+    </>
   );
 };
 

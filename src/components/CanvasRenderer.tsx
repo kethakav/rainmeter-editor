@@ -11,9 +11,14 @@ import { layerManager } from "@/services/LayerManager";
 import Toolbar from "./Toolbar";
 import ZoomControl from "./ZoomControl";
 
+/** Kept free around the bottom bars, together (px). */
+const BARS_MARGIN = 42;
+
 const CanvasRenderer: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const freeRef = useRef<HTMLDivElement>(null);
+  const barsRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Stage | null>(null);
   const [zoom, setZoom] = useState(1);
   const hasLayers = useEditor(() => layerManager.layers.length > 0);
@@ -23,16 +28,26 @@ const CanvasRenderer: React.FC = () => {
     const stage = new Stage(canvasRef.current!, setZoom);
     stageRef.current = stage;
 
-    // Fill the space between the sidebars, and show the whole skin on start.
+    // The canvas fills the window. The free part is what the floating panels
+    // and bars don't cover; the whole skin is shown there on start.
     let isPlaced = false;
-    const observer = new ResizeObserver(([{ contentRect }]) => {
-      const { width, height } = contentRect;
-      if (width === 0 || height === 0) return;
-      stage.resize(width, height);
+    const observer = new ResizeObserver(() => {
+      const canvas = wrapper.getBoundingClientRect();
+      const free = freeRef.current!.getBoundingClientRect();
+      const bars = barsRef.current!.offsetHeight + BARS_MARGIN;
+      if (canvas.width === 0 || canvas.height === 0) return;
+      stage.resize(canvas.width, canvas.height, {
+        x: free.left - canvas.left,
+        y: free.top - canvas.top,
+        w: free.width,
+        h: free.height - bars,
+      });
       if (!isPlaced) stage.showSkin({ maxZoom: 1 });
       isPlaced = true;
     });
-    observer.observe(wrapper);
+    for (const element of [wrapper, freeRef.current!, barsRef.current!]) {
+      observer.observe(element);
+    }
 
     const keyDown = (e: KeyboardEvent) => {
       if (handleEditorShortcut(e)) {
@@ -79,31 +94,47 @@ const CanvasRenderer: React.FC = () => {
   }, []);
 
   return (
-    <div ref={wrapperRef} className="relative bg-card h-full overflow-hidden">
-      <canvas
-        ref={canvasRef}
-        aria-label="Skin canvas. Layers are listed in the sidebar."
-        className="absolute inset-0 h-full w-full"
-      />
-      {!hasLayers && (
-        <p className="pointer-events-none absolute top-20 lg:top-6 inset-x-4 text-center text-sm text-muted-foreground">
-          Pick a tool in the bar below, then click on the skin to add a layer.
-        </p>
-      )}
-      {/* Tools and zoom share one bottom bar; on narrow windows the zoom
-          controls wrap above the tools instead of covering them. */}
-      <div className="absolute bottom-4 inset-x-4 z-50 flex flex-wrap-reverse items-center justify-center gap-2 pointer-events-none [&>*]:pointer-events-auto">
-        <Toolbar />
-        <ZoomControl
-          zoom={zoom}
-          onZoomChange={(value) => stageRef.current?.setZoom(value)}
-          onResetZoom={() => stageRef.current?.showSkin({ zoom: 1 })}
-          onZoomToFit={() => stageRef.current?.showSkin({})}
-          min={MIN_ZOOM}
-          max={MAX_ZOOM}
+    <main className="relative min-w-0 flex-1">
+      {/* The text field for editing in place is added here too. */}
+      <div
+        ref={wrapperRef}
+        className="fixed inset-0 z-0 overflow-hidden bg-background"
+      >
+        <canvas
+          ref={canvasRef}
+          aria-label="Skin canvas. Layers are listed in the sidebar."
+          className="absolute inset-0 h-full w-full"
         />
       </div>
-    </div>
+      {/* Between the panels, and below the buttons that small screens have at
+          the top. Clicks go through it to the canvas. */}
+      <div
+        ref={freeRef}
+        className="pointer-events-none absolute inset-x-0 bottom-0 top-[4.25rem] z-10 lg:top-0"
+      >
+        {!hasLayers && (
+          <p className="absolute inset-x-4 top-3 text-center text-xs text-muted-foreground lg:top-6">
+            Pick a tool in the bar below, then click on the skin to add a layer.
+          </p>
+        )}
+        {/* Tools and zoom sit side by side; on narrow windows the zoom controls
+            wrap above the tools instead of covering them. */}
+        <div
+          ref={barsRef}
+          className="absolute inset-x-3 bottom-3 flex flex-wrap-reverse items-center justify-center gap-2 [&>*]:pointer-events-auto"
+        >
+          <Toolbar />
+          <ZoomControl
+            zoom={zoom}
+            onZoomChange={(value) => stageRef.current?.setZoom(value)}
+            onResetZoom={() => stageRef.current?.showSkin({ zoom: 1 })}
+            onZoomToFit={() => stageRef.current?.showSkin({})}
+            min={MIN_ZOOM}
+            max={MAX_ZOOM}
+          />
+        </div>
+      </div>
+    </main>
   );
 };
 

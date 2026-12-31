@@ -1,18 +1,17 @@
 import React, { useState } from "react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { LucideIcon } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "../ui/tooltip";
+import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 interface PropertyInputProps {
   id: string;
+  /** Shown in the field, unless there is an icon. */
   label: string;
+  /** Full name for screen readers and the icon's tooltip, if not `label`. */
+  name?: string;
   icon?: LucideIcon;
+  /** Unit after the number. */
+  suffix?: string;
   value: string;
   onChange: (value: string) => void;
   className?: string;
@@ -35,7 +34,9 @@ const formatValue = (value: string) =>
 const PropertyInput: React.FC<PropertyInputProps> = ({
   id,
   label,
+  name = label,
   icon: Icon,
+  suffix,
   value,
   onChange,
   className,
@@ -83,43 +84,53 @@ const PropertyInput: React.FC<PropertyInputProps> = ({
   };
 
   return (
-    <TooltipProvider>
-      <div
-        className={`flex space-x-2 items-center rounded-md border border-input pl-2 w-24 ${className}`}
-      >
-        {Icon ? (
-          <div>
-            <Tooltip>
-              <TooltipTrigger>
-                <Icon className="text-xs h-3.5 w-3.5 mt-1.5" />
-              </TooltipTrigger>
-              <TooltipContent>{label}</TooltipContent>
-            </Tooltip>
-          </div>
-        ) : (
-          <Label className="text-xs" htmlFor={id}>
-            {label}
-          </Label>
+    <div className={cn("field gap-2 pl-2.5", className)}>
+      {Icon ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <label htmlFor={id} className="shrink-0 text-muted-foreground">
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sr-only">{name}</span>
+            </label>
+          </TooltipTrigger>
+          <TooltipContent>{name}</TooltipContent>
+        </Tooltip>
+      ) : (
+        <label
+          htmlFor={id}
+          className="shrink-0 text-xs text-muted-foreground touch:text-sm"
+        >
+          {label}
+        </label>
+      )}
+      <input
+        id={id}
+        aria-label={name}
+        inputMode="decimal"
+        autoComplete="off"
+        value={draft}
+        onChange={(e) => commit(e.target.value)}
+        onFocus={() => {
+          setTyped(formatValue(value));
+          setFocused(true);
+        }}
+        onBlur={handleBlur}
+        onKeyDown={handleKeyDown}
+        aria-invalid={!inRange(draft)}
+        className={cn(
+          "h-full w-full min-w-0 bg-transparent pr-1 text-xs tabular-nums outline-none touch:text-base",
+          !inRange(draft) && "text-destructive",
         )}
-        <Input
-          id={id}
-          placeholder={label}
-          inputMode="decimal"
-          value={draft}
-          onChange={(e) => commit(e.target.value)}
-          onFocus={() => {
-            setTyped(formatValue(value));
-            setFocused(true);
-          }}
-          onBlur={handleBlur}
-          onKeyDown={handleKeyDown}
-          aria-invalid={!inRange(draft)}
-          className={`w-16 h-8 border-none shadow-none pl-0 mb-0.5 focus-visible:ring-transparent ${
-            inRange(draft) ? "" : "text-destructive"
-          }`}
-        />
-      </div>
-    </TooltipProvider>
+      />
+      {suffix && (
+        <span
+          aria-hidden="true"
+          className="shrink-0 pr-2.5 text-xs text-muted-foreground touch:text-sm"
+        >
+          {suffix}
+        </span>
+      )}
+    </div>
   );
 };
 

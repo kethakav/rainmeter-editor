@@ -23,11 +23,12 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 - `src/services/LayerManager.ts` — **source of truth**, plain data: `layers: LayerConfig[]`, `skin`, `selectedIds`, the active tool. Change things only through its methods (`updateMeter`, `updateSkin`, `select`, ...): they replace objects instead of modifying them and notify listeners. `subscribe` fires on any visible change, `subscribeToLayerChanges` only when the list changes.
 - `src/meters/` — each layer type's data (`layer.meter`), shaped like Rainmeter's meters, and how to draw it. Pure. `frame.ts` is where a meter is (box, angle, turning point); `index.ts` has `drawMeter`, `meterFrame` and `readMeter` (checks saved data); `fromFabric.ts` converts old project files.
 - `src/canvas/Stage.ts` — the canvas: draws the skin, layers and selection, and handles pointer input (select, drag, resize, turn, snap, pan, zoom, pinch, in-place text editing). `handles.ts` is its math, pure and tested. No React, no library.
-- `src/components/CanvasRenderer.tsx` — puts the Stage on the page and wires keyboard and file drops.
+- `src/components/CanvasRenderer.tsx` — puts the Stage on the page, tells it which part the floating panels leave free, and wires keyboard and file drops.
 - `src/hooks/use-editor.ts` — React's view of LayerManager: `useEditor`, `useSelectedLayer`, `useSelectedMeter(type)` for panels.
 - `src/services/imageCache.ts` — loaded pictures by `imageSrc`. Layer types (`LayerConfig`, `LayerType`, ...) live in `src/types/layers.ts`.
 - `src/components/sidebar-left.tsx` — layer list (drag-reorder with `@dnd-kit`).
-- `src/components/sidebar-right.tsx` — picks the panel in `src/components/PropertiesSidebar/*Properties.tsx` by layer type.
+- `src/components/sidebar-right.tsx` — picks the panel in `src/components/PropertiesSidebar/*Properties.tsx` by layer type. Panels are built from `Section`, `FieldPair` and `Hint` (`Section.tsx`), the shared position/size/angle fields (`FrameFields.tsx`) and `PropertyInput`.
+- The look: colors are CSS variables in `src/index.css`, which also has the shared `floating` (panels, bars) and `field` classes. Use those and `touch:` (bigger on touch screens) instead of new colors and sizes. Check light and dark.
 - `src/services/SkinIniBuilder.ts` — `buildSkinIni()`: **pure** INI generation (no Tauri/fs), via the `RainmeterSkinExporter` class. Looks up `layer.measure` IDs (e.g. `"date-yyyy-mm-dd"`) in `measures.ts`. Returns the INI plus the fonts/images to copy.
 - `src/services/measures.ts` — **measure tables** (`TEXT_MEASURES`, `ROTATOR_MEASURES`, `BAR_MEASURES`): ID, dropdown label, category and the exported `[Measure]` sections. Both the properties panels and the exporter read them.
 - `src/services/ExportToINI.ts` — builds the skin and hands it to `platform.exportSkin`: a folder on Windows, a `.zip`/`.rmskin` download in the browser (`src/platform/browser/skinPackage.ts`, pure). Keep Tauri imports out of SkinIniBuilder so it stays testable.
@@ -90,7 +91,7 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 - Path alias `@/` → `src/`.
 - Run `npm run format` before committing. `src/components/ui` and `src/hooks/use-toast.ts` are shadcn-generated and excluded from ESLint and Prettier.
 - Formatting-only commits go in `.git-blame-ignore-revs`.
-- New UI primitives come from shadcn (`components.json`); don't hand-edit `src/components/ui` unless needed.
+- New UI primitives come from shadcn (`components.json`); don't hand-edit `src/components/ui` unless needed (they were restyled by hand: don't regenerate them).
 - Work on a branch, not `main`.
 - Roadmap / feature ideas: `docs/roadmap.md`.
 - Why non-obvious things are built the way they are: `docs/decisions.md`. Read it before reworking something that looks odd; add an entry (same commit) when you make a choice that isn't obvious from the code. `CHANGELOG.md` records when, `docs/decisions.md` records why.

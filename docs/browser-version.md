@@ -27,7 +27,7 @@ its data folder; saving there stores paths again.
 
 Limits: autosave holds one project per browser, so two open tabs overwrite each
 other's. Browsers may clear storage (Safari does after a week without visits),
-so Save Project is the lasting copy. Fonts are not stored in project files.
+so Save is the lasting copy. Fonts are not stored in project files.
 Converted (non-PNG) images are scaled down to at most 2560 px.
 
 ## Built-in font licenses

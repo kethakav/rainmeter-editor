@@ -28,6 +28,10 @@ import {
   ChevronDown,
 } from "lucide-react";
 
+/** Round buttons; a little smaller where six of them wouldn't fit. */
+const TOOL =
+  "h-9 w-9 touch:h-11 touch:w-11 max-[359px]:touch:h-10 max-[359px]:touch:w-10";
+
 const Toolbar: React.FC = () => {
   const [selectedTool, setSelectedTool] = useState<string>("select");
   const [selectedShapeType, setSelectedShapeType] = useState<string>("rect");
@@ -74,156 +78,167 @@ const Toolbar: React.FC = () => {
   const shapeIcon = () => {
     switch (selectedShapeType) {
       case "rect":
-        return <Square className="w-4 h-4" />;
+        return <Square />;
       case "circle":
-        return <Circle className="w-4 h-4" />;
+        return <Circle />;
       case "triangle":
-        return <Triangle className="w-4 h-4" />;
+        return <Triangle />;
       case "line":
-        return <Slash className="w-4 h-4" />;
+        return <Slash />;
       default:
-        return <Shapes className="w-4 h-4" />;
+        return <Shapes />;
     }
   };
 
   return (
     <TooltipProvider>
-      <div className="flex items-center justify-center">
-        <div className="h-14 w-fit bg-sidebar-accent border rounded-xl shadow-none flex items-center justify-between px-3">
-          <div className="flex items-center justify-center space-x-2">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={isSelected("select") ? "default" : "ghost"}
-                  size="icon"
-                  onClick={handleSelectTool}
-                >
-                  <MousePointer />
-                  <span className="sr-only">Select</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Select Tool ({TOOL_SHORTCUTS.select})</p>
-              </TooltipContent>
-            </Tooltip>
+      <div
+        role="toolbar"
+        aria-label="Tools"
+        className="floating flex items-center gap-0.5 rounded-full p-[0.3125rem]"
+      >
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant={isSelected("select") ? "default" : "ghost"}
+              aria-pressed={isSelected("select")}
+              size="icon"
+              className={TOOL}
+              onClick={handleSelectTool}
+            >
+              <MousePointer />
+              <span className="sr-only">Select</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Select Tool ({TOOL_SHORTCUTS.select})</p>
+          </TooltipContent>
+        </Tooltip>
 
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  onClick={handleAddText}
-                  variant={isSelected("text") ? "default" : "ghost"}
-                  size="icon"
-                >
-                  <Type />
-                  <span className="sr-only">Text</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Text Tool ({TOOL_SHORTCUTS.text})</p>
-              </TooltipContent>
-            </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              onClick={handleAddText}
+              variant={isSelected("text") ? "default" : "ghost"}
+              aria-pressed={isSelected("text")}
+              size="icon"
+              className={TOOL}
+            >
+              <Type />
+              <span className="sr-only">Text</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Text Tool ({TOOL_SHORTCUTS.text})</p>
+          </TooltipContent>
+        </Tooltip>
 
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  onClick={handleAddImage}
-                  variant={isSelected("image") ? "default" : "ghost"}
-                  size="icon"
-                >
-                  <Image />
-                  <span className="sr-only">Image</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Image Tool ({TOOL_SHORTCUTS.image})</p>
-              </TooltipContent>
-            </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              onClick={handleAddImage}
+              variant={isSelected("image") ? "default" : "ghost"}
+              aria-pressed={isSelected("image")}
+              size="icon"
+              className={TOOL}
+            >
+              <Image />
+              <span className="sr-only">Image</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Image Tool ({TOOL_SHORTCUTS.image})</p>
+          </TooltipContent>
+        </Tooltip>
 
-            {/* Shape Tool with dropdown */}
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant={isSelected("shape") ? "default" : "ghost"}
-                      className="gap-0.5 px-2"
-                    >
-                      {shapeIcon()}
-                      <ChevronDown className="w-3 h-3 opacity-60" />
-                      <span className="sr-only">Shape</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Shape Tool ({TOOL_SHORTCUTS.shape})</p>
-                </TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent
-                align="center"
-                side="top"
-                className="min-w-[140px]"
-              >
-                <DropdownMenuItem
-                  onClick={() => handleAddShape("rect")}
-                  className="gap-2 cursor-pointer"
+        {/* Shape Tool with dropdown */}
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant={isSelected("shape") ? "default" : "ghost"}
+                  aria-pressed={isSelected("shape")}
+                  className="h-9 gap-[3px] px-3 touch:h-11 touch:[&_svg:first-child]:size-5 max-[359px]:touch:h-10"
                 >
-                  <Square className="w-4 h-4" />
-                  Rectangle
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handleAddShape("circle")}
-                  className="gap-2 cursor-pointer"
-                >
-                  <Circle className="w-4 h-4" />
-                  Circle
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handleAddShape("triangle")}
-                  className="gap-2 cursor-pointer"
-                >
-                  <Triangle className="w-4 h-4" />
-                  Triangle
-                </DropdownMenuItem>
-                {/* The line tool is currently not working properly. Fix this later */}
-                {/* <DropdownMenuItem onClick={() => handleAddShape('line')} className="gap-2 cursor-pointer">
-                  <Slash className="w-4 h-4" />
+                  {shapeIcon()}
+                  <ChevronDown className="opacity-60" />
+                  <span className="sr-only">Shape</span>
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Shape Tool ({TOOL_SHORTCUTS.shape})</p>
+            </TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent
+            align="center"
+            side="top"
+            className="min-w-[150px]"
+          >
+            <DropdownMenuItem
+              onClick={() => handleAddShape("rect")}
+              className="gap-2"
+            >
+              <Square />
+              Rectangle
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleAddShape("circle")}
+              className="gap-2"
+            >
+              <Circle />
+              Circle
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleAddShape("triangle")}
+              className="gap-2"
+            >
+              <Triangle />
+              Triangle
+            </DropdownMenuItem>
+            {/* The line tool is currently not working properly. Fix this later */}
+            {/* <DropdownMenuItem onClick={() => handleAddShape('line')} className="gap-2">
+                  <Slash />
                   Line
                 </DropdownMenuItem> */}
-              </DropdownMenuContent>
-            </DropdownMenu>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  onClick={handleAddRotator}
-                  variant={isSelected("rotator") ? "default" : "ghost"}
-                  size="icon"
-                >
-                  <CircleGauge />
-                  <span className="sr-only">Rotator</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Rotator Tool ({TOOL_SHORTCUTS.rotator})</p>
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  onClick={handleAddBar}
-                  variant={isSelected("bar") ? "default" : "ghost"}
-                  size="icon"
-                >
-                  <Minus />
-                  <span className="sr-only">Bar</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Bar Tool ({TOOL_SHORTCUTS.bar})</p>
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        </div>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              onClick={handleAddRotator}
+              variant={isSelected("rotator") ? "default" : "ghost"}
+              aria-pressed={isSelected("rotator")}
+              size="icon"
+              className={TOOL}
+            >
+              <CircleGauge />
+              <span className="sr-only">Rotator</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Rotator Tool ({TOOL_SHORTCUTS.rotator})</p>
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              onClick={handleAddBar}
+              variant={isSelected("bar") ? "default" : "ghost"}
+              aria-pressed={isSelected("bar")}
+              size="icon"
+              className={TOOL}
+            >
+              <Minus />
+              <span className="sr-only">Bar</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Bar Tool ({TOOL_SHORTCUTS.bar})</p>
+          </TooltipContent>
+        </Tooltip>
       </div>
     </TooltipProvider>
   );

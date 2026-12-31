@@ -28,14 +28,12 @@ import {
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 5;
 
-/** Height kept clear for the tool/zoom bar at the bottom of the canvas. */
-const BOTTOM_BAR_SPACE = 90;
 /** All in screen pixels. Fingers get more room than a mouse. */
 const REACH = { mouse: 8, touch: 22 };
 const SNAP_REACH = 5;
 const DRAG_START = { mouse: 2, touch: 8 };
 
-const BLUE = "#2f7bff";
+const BLUE = "#2173ce";
 const PINK = "#e8308c";
 
 type Drag =
@@ -54,6 +52,8 @@ export class Stage {
   private ctx: CanvasRenderingContext2D;
   private view = { zoom: 1, x: 0, y: 0 };
   private size = { width: 0, height: 0 };
+  /** The part of the canvas that panels and bars leave free. */
+  private free: Box = { x: 0, y: 0, w: 0, h: 0 };
   private frameRequest = 0;
   /** Held pointers by ID, where they were last (screen). */
   private pointers = new Map<number, Point>();
@@ -103,7 +103,10 @@ export class Stage {
 
   // View =====================================================================
 
-  resize(width: number, height: number) {
+  /** `free` is the part that isn't covered by the panels floating over it. */
+  resize(width: number, height: number, free: Box) {
+    this.free = free;
+    if (width === this.size.width && height === this.size.height) return;
     this.size = { width, height };
     const ratio = window.devicePixelRatio || 1;
     this.canvas.width = Math.round(width * ratio);
@@ -122,10 +125,13 @@ export class Stage {
     this.setView(this.view.zoom, this.view.x + dx, this.view.y + dy);
   }
 
-  /** Zoom and keep the given screen point (default: the middle) in place. */
+  /** Zoom and keep a screen point (default: the free part's middle) in place. */
   setZoom(
     zoom: number,
-    at: Point = { x: this.size.width / 2, y: this.size.height / 2 },
+    at: Point = {
+      x: this.free.x + this.free.w / 2,
+      y: this.free.y + this.free.h / 2,
+    },
   ) {
     const next = Math.min(Math.max(zoom, MIN_ZOOM), MAX_ZOOM);
     const by = next / this.view.zoom;
@@ -139,15 +145,11 @@ export class Stage {
   /** Center the skin at a zoom level, or as large as fits up to `maxZoom`. */
   showSkin({ zoom, maxZoom = MAX_ZOOM }: { zoom?: number; maxZoom?: number }) {
     const { width, height } = layerManager.skin;
-    const viewH = this.size.height - BOTTOM_BAR_SPACE;
-    if (this.size.width <= 0 || viewH <= 0) return;
-    const fit = Math.min(this.size.width / width, viewH / height) * 0.85;
+    const { x, y, w, h } = this.free;
+    if (w <= 0 || h <= 0) return;
+    const fit = Math.min(w / width, h / height) * 0.85;
     const next = zoom ?? Math.min(Math.max(fit, MIN_ZOOM), maxZoom);
-    this.setView(
-      next,
-      (this.size.width - width * next) / 2,
-      (viewH - height * next) / 2,
-    );
+    this.setView(next, x + (w - width * next) / 2, y + (h - height * next) / 2);
   }
 
   private screenPoint(e: { clientX: number; clientY: number }): Point {
@@ -262,7 +264,7 @@ export class Stage {
 
     if (this.marquee) {
       const { x, y, w, h } = this.marquee;
-      ctx.fillStyle = "rgba(47,123,255,0.12)";
+      ctx.fillStyle = "rgba(33,115,206,0.12)";
       ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = BLUE;
       ctx.strokeRect(x, y, w, h);

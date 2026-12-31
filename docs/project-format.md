@@ -1,6 +1,6 @@
 # Project file format (`.rmproj`)
 
-Saved by **Save Project** (Ctrl+S) and opened by **Import Project** (Ctrl+O).
+Saved by **Save** (Ctrl+S) and opened by **Open** (Ctrl+O).
 The format is a promise to users: a file saved by any released version must
 open in every later version. Read [Changing the format](#changing-the-format)
 before touching it.

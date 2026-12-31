@@ -58,10 +58,10 @@ const SaveAsBody = ({ request }: { request: RequestOf<"saveAs"> }) => {
       }}
     >
       <DialogHeader>
-        <DialogTitle>Save Project</DialogTitle>
+        <DialogTitle>Save project</DialogTitle>
         <DialogDescription>
-          The project is downloaded as a file, with its images inside. Open it
-          again with Import Project.
+          The project is downloaded as a file, with its images inside. To
+          continue later, choose Open and pick that file.
         </DialogDescription>
       </DialogHeader>
       <div className="grid gap-2 py-4">
@@ -131,7 +131,7 @@ const MissingImagesBody = ({
           the file. Pick them again to see them here.
         </DialogDescription>
       </DialogHeader>
-      <ul className="grid max-h-64 gap-2 overflow-y-auto py-2">
+      <ul className="grid max-h-64 min-w-0 grid-cols-1 gap-2 overflow-y-auto py-2">
         {sources.map((source) => (
           <li key={source} className="flex items-center gap-2 text-sm">
             <span className="min-w-0 flex-1 truncate" title={source}>
@@ -167,7 +167,7 @@ export const BrowserDialogs: React.FC = () => {
   const request = useSyncExternalStore(subscribeToDialog, getCurrentDialog);
   return (
     <Dialog open={request !== null} onOpenChange={(o) => !o && cancelDialog()}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[26rem]">
         {request?.type === "confirm" && <ConfirmBody request={request} />}
         {request?.type === "saveAs" && <SaveAsBody request={request} />}
         {request?.type === "missingImages" && (

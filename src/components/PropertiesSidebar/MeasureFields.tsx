@@ -1,4 +1,3 @@
-import { SidebarGroup, SidebarGroupLabel } from "../ui/sidebar";
 import {
   Select,
   SelectContent,
@@ -7,32 +6,29 @@ import {
   SelectValue,
 } from "../ui/select";
 import PropertyInput from "../customUI/PropertyInput";
+import { Hint } from "./Section";
 
-/** A labelled dropdown filling the panel's width. */
+/** A dropdown filling the panel's width. */
 export const SelectField: React.FC<{
   id: string;
+  /** For screen readers; the section's heading says what it is. */
   label: string;
   value: string | undefined;
   options: readonly { id: string; label: string }[];
   onChange: (id: string) => void;
 }> = ({ id, label, value, options, onChange }) => (
-  <SidebarGroup className="py-0">
-    <SidebarGroupLabel>{label}</SidebarGroupLabel>
-    <div className="flex space-x-4 px-2 py-2">
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} aria-label={label} className="w-52 shadow-none">
-          <SelectValue placeholder={`Select ${label}`} />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.id} value={option.id}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  </SidebarGroup>
+  <Select value={value} onValueChange={onChange}>
+    <SelectTrigger id={id} aria-label={label}>
+      <SelectValue placeholder={`Select ${label}`} />
+    </SelectTrigger>
+    <SelectContent>
+      {options.map((option) => (
+        <SelectItem key={option.id} value={option.id}>
+          {option.label}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
 );
 
 /** Network speed that counts as 100%. */
@@ -40,19 +36,15 @@ export const MaxSpeedField: React.FC<{
   value: number;
   onChange: (value: number) => void;
 }> = ({ value, onChange }) => (
-  <SidebarGroup className="py-0">
-    <SidebarGroupLabel>Full at (Mbps)</SidebarGroupLabel>
-    <div className="px-2 py-2">
-      <PropertyInput
-        id="measure-max-speed"
-        label="Mbps"
-        min={1}
-        value={String(value)}
-        onChange={(speed) => onChange(Number(speed))}
-      />
-      <p className="mt-2 text-xs text-muted-foreground">
-        Your connection&apos;s top speed. Faster traffic shows as full.
-      </p>
-    </div>
-  </SidebarGroup>
+  <>
+    <PropertyInput
+      id="measure-max-speed"
+      label="Full at"
+      suffix="Mbps"
+      min={1}
+      value={String(value)}
+      onChange={(speed) => onChange(Number(speed))}
+    />
+    <Hint>Your connection&apos;s top speed. Faster traffic shows as full.</Hint>
+  </>
 );

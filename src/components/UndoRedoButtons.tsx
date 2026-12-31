@@ -15,11 +15,11 @@ const UndoRedoButtons: React.FC = () => {
   useEffect(() => subscribeToUndoState(() => setUndoState(getUndoState())), []);
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center">
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
             onClick={() => void undo()}
             disabled={!canUndo}
@@ -35,7 +35,7 @@ const UndoRedoButtons: React.FC = () => {
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
             onClick={() => void redo()}
             disabled={!canRedo}

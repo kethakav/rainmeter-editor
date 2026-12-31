@@ -44,7 +44,7 @@ export function installAutosave() {
       toast({
         title: "Autosave isn't working",
         description:
-          "Your browser didn't let the editor store this project. Use Save Project to keep it.",
+          "Your browser didn't let the editor store this project. Use Save to keep it.",
         variant: "destructive",
       });
     }

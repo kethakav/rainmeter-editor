@@ -1,28 +1,23 @@
-import { ColorField, OpacityField } from "./ColorField";
-import { alignText, turnText } from "@/meters/text";
-import { useSelectedMeter } from "@/hooks/use-editor";
-import { SelectField } from "./MeasureFields";
-import { CATEGORY_NAMES, TEXT_MEASURES, measuresIn } from "@/services/measures";
 import React, { useEffect, useState } from "react";
-import { localFontManager } from "@/services/LocalFontManager";
-import { SingleFontLoad } from "@/services/singleFontLoad";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarSeparator,
-} from "../ui/sidebar";
-import PropertyInput from "../customUI/PropertyInput";
-import { AlignCenter, AlignLeft, AlignRight, Axis3D, Type } from "lucide-react";
-import { Button } from "../ui/button";
-import { platform } from "@/platform";
+  ALargeSmall,
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Plus,
+} from "lucide-react";
+import { useSelectedMeter } from "@/hooks/use-editor";
 import { useToast } from "@/hooks/use-toast";
+import { alignText, turnText } from "@/meters/text";
+import { platform } from "@/platform";
+import { localFontManager } from "@/services/LocalFontManager";
+import { CATEGORY_NAMES, TEXT_MEASURES, measuresIn } from "@/services/measures";
+import { SingleFontLoad } from "@/services/singleFontLoad";
+import PropertyInput from "../customUI/PropertyInput";
+import { ColorField, OpacityField } from "./ColorField";
+import { AngleField, PositionFields } from "./FrameFields";
+import { SelectField } from "./MeasureFields";
+import { FieldPair, Hint, Section } from "./Section";
 
 /** What choosing a measure type (or time/date) selects. */
 const FIRST_MEASURE: Record<string, string> = {
@@ -37,8 +32,8 @@ const FIRST_MEASURE: Record<string, string> = {
 };
 
 const MEASURE_TYPES = [
-  { id: "custom-text", label: "Custom Text" },
-  { id: "time-date", label: "Time/Date" },
+  { id: "custom-text", label: "Custom text" },
+  { id: "time-date", label: "Time or date" },
   { id: "cpu", label: CATEGORY_NAMES.cpu },
   { id: "ram", label: CATEGORY_NAMES.ram },
   { id: "net", label: CATEGORY_NAMES.net },
@@ -128,71 +123,68 @@ const TextLayerProperties: React.FC = () => {
   };
 
   return (
-    <div>
-      <SidebarGroup>
-        <SidebarGroupLabel>Skin Properties</SidebarGroupLabel>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Transform</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* X Position */}
-          <PropertyInput
-            id="text-x"
-            label="X"
-            value={String(meter.x)}
-            onChange={(value) => change({ x: Number(value) })}
+    <>
+      <Section label="Shows">
+        <SelectField
+          id="measure-select"
+          label="Measure type"
+          value={measureType}
+          options={MEASURE_TYPES}
+          onChange={(type) => setMeasure(FIRST_MEASURE[type])}
+        />
+        {measureType === "time-date" && (
+          <SelectField
+            id="category-select"
+            label="Time or date"
+            value={category}
+            options={TIME_OR_DATE}
+            onChange={(type) => setMeasure(FIRST_MEASURE[type])}
           />
-
-          {/* Y Position */}
-          <PropertyInput
-            id="text-y"
-            label="Y"
-            value={String(meter.y)}
-            onChange={(value) => change({ y: Number(value) })}
+        )}
+        {category && (
+          <SelectField
+            id={`${category}-select`}
+            label={`${CATEGORY_NAMES[category]} measure`}
+            value={layer.measure}
+            options={measuresIn(TEXT_MEASURES, category)}
+            onChange={setMeasure}
           />
-        </div>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* Rotation */}
+        )}
+      </Section>
+      <Section label="Font">
+        <SelectField
+          id="font-select"
+          label="Font"
+          value={meter.font}
+          // Always list the layer's current font (e.g. the bundled default),
+          // even if it isn't among the scanned fonts.
+          options={[
+            ...new Set([meter.font, ...systemFonts].filter(Boolean)),
+          ].map((font) => ({ id: font, label: font }))}
+          onChange={(font) => void changeFont(font)}
+        />
+        <FieldPair>
           <PropertyInput
-            id="text-rotation"
-            label="Rotation"
-            icon={Axis3D}
-            value={String(meter.angle)}
-            onChange={(value) => change(turnText(meter, Number(value)))}
+            id="text-font-size"
+            label="Font size"
+            min={1}
+            icon={ALargeSmall}
+            value={String(meter.fontSize)}
+            onChange={(value) => change({ fontSize: Number(value) })}
           />
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Alignment</SidebarGroupLabel>
-        <div className="flex space-x-2 px-2 py-2">
-          {ALIGNMENTS.map(({ align, label, Icon }) => (
-            <Button
-              key={align}
-              id={`text-align-${align}`}
-              variant={meter.align === align ? "default" : "outline"}
-              size="icon"
-              className="shadow-none"
-              aria-label={label}
-              aria-pressed={meter.align === align}
-              title={label}
-              onClick={() => change(alignText(meter, align))}
-            >
-              <Icon />
-            </Button>
-          ))}
-        </div>
-        <p className="px-2 text-xs text-muted-foreground">
-          {meter.align === "left" && "X is the left edge. Text grows right."}
-          {meter.align === "center" && "X is the middle. Text grows both ways."}
-          {meter.align === "right" && "X is the right edge. Text grows left."}
-        </p>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Color</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
+          <button
+            type="button"
+            title="Add your own font files"
+            onClick={handleFontUpload}
+            className="field justify-center gap-2 whitespace-nowrap bg-secondary text-xs font-medium touch:text-sm"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            Add font
+          </button>
+        </FieldPair>
+      </Section>
+      <Section label="Color">
+        <FieldPair>
           <ColorField
             id="text-color"
             value={meter.color}
@@ -203,78 +195,44 @@ const TextLayerProperties: React.FC = () => {
             value={meter.opacity}
             onChange={(opacity) => change({ opacity })}
           />
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Typography</SidebarGroupLabel>
-        <div className="flex-col space-y-4 px-2 py-2">
-          {/* Source */}
-          <Button
-            variant="outline"
-            onClick={handleFontUpload}
-            className="shadow-none"
-          >
-            Add Your Font File(s)
-          </Button>
-          {/* Font Family */}
-          <Select
-            value={meter.font}
-            onValueChange={(font) => void changeFont(font)}
-          >
-            <SelectTrigger id="font-select" className="w-52 shadow-none">
-              <SelectValue placeholder="Choose a font" />
-            </SelectTrigger>
-            <SelectContent>
-              {/* Always list the layer's current font (e.g. the bundled
-                  default), even if it isn't among the scanned fonts. */}
-              {[...new Set([meter.font, ...systemFonts].filter(Boolean))].map(
-                (font) => (
-                  <SelectItem key={font} value={font}>
-                    {font}
-                  </SelectItem>
-                ),
-              )}
-            </SelectContent>
-          </Select>
-          {/* Font Size */}
-          <PropertyInput
-            id="text-font-size"
-            label="Font Size"
-            min={1}
-            icon={Type}
-            value={String(meter.fontSize)}
-            onChange={(value) => change({ fontSize: Number(value) })}
+        </FieldPair>
+      </Section>
+      <Section label="Position">
+        <PositionFields prefix="text" value={meter} onChange={change} />
+        <FieldPair>
+          <AngleField
+            prefix="text"
+            value={meter.angle}
+            onChange={(angle) => change(turnText(meter, angle))}
           />
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SelectField
-        id="measure-select"
-        label="Measure Type"
-        value={measureType}
-        options={MEASURE_TYPES}
-        onChange={(type) => setMeasure(FIRST_MEASURE[type])}
-      />
-      {measureType === "time-date" && (
-        <SelectField
-          id="category-select"
-          label="Time/Date"
-          value={category}
-          options={TIME_OR_DATE}
-          onChange={(type) => setMeasure(FIRST_MEASURE[type])}
-        />
-      )}
-      {category && (
-        <SelectField
-          id={`${category}-select`}
-          label={`${CATEGORY_NAMES[category]} Measure`}
-          value={layer.measure}
-          options={measuresIn(TEXT_MEASURES, category)}
-          onChange={setMeasure}
-        />
-      )}
-    </div>
+          <div
+            role="group"
+            aria-label="Alignment"
+            className="flex h-9 gap-0.5 rounded-lg bg-muted p-0.5 touch:h-11"
+          >
+            {ALIGNMENTS.map(({ align, label, Icon }) => (
+              <button
+                key={align}
+                type="button"
+                id={`text-align-${align}`}
+                className="flex flex-1 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                aria-label={label}
+                aria-pressed={meter.align === align}
+                title={label}
+                onClick={() => change(alignText(meter, align))}
+              >
+                <Icon className="h-4 w-4" />
+              </button>
+            ))}
+          </div>
+        </FieldPair>
+        <Hint>
+          {meter.align === "left" && "X is the left edge. Text grows right."}
+          {meter.align === "center" && "X is the middle. Text grows both ways."}
+          {meter.align === "right" && "X is the right edge. Text grows left."}
+        </Hint>
+      </Section>
+    </>
   );
 };
 

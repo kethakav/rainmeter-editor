@@ -114,7 +114,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[26rem]">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>Export Rainmeter Skin</DialogTitle>
@@ -126,9 +126,9 @@ const ExportModal: React.FC<ExportModalProps> = ({
               // centered on the field alone.
               <div
                 key={key}
-                className="grid grid-cols-4 items-center gap-x-4 gap-y-1"
+                className="grid items-center gap-x-4 gap-y-1.5 sm:grid-cols-4 sm:gap-y-1"
               >
-                <Label htmlFor={`export-${key}`} className="text-right">
+                <Label htmlFor={`export-${key}`} className="sm:text-right">
                   {label}
                   {key === "name" && (
                     <span className="text-destructive">*</span>
@@ -136,14 +136,14 @@ const ExportModal: React.FC<ExportModalProps> = ({
                 </Label>
                 <Input
                   id={`export-${key}`}
-                  className="col-span-3"
+                  className="sm:col-span-3"
                   value={settings[key]}
                   onChange={(e) => update(key, e.target.value)}
                   required={key === "name"}
                   autoFocus={key === "name"}
                 />
                 {hint && (
-                  <p className="col-span-3 col-start-2 text-xs text-muted-foreground">
+                  <p className="text-xs sm:col-span-3 sm:col-start-2 text-muted-foreground">
                     {hint}
                   </p>
                 )}
@@ -160,9 +160,9 @@ const ExportModal: React.FC<ExportModalProps> = ({
               />
               <label
                 htmlFor="allowScrollResize"
-                className="text-sm font-medium leading-none"
+                className="cursor-pointer text-sm font-medium leading-none touch:py-3"
               >
-                Allow Mouse Scroll Resize
+                Allow mouse scroll resize
               </label>
             </div>
           </div>

@@ -50,7 +50,11 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
 
   return (
     <TooltipProvider>
-      <div className="h-14 flex items-center gap-1 bg-sidebar-accent border rounded-xl px-2">
+      <div
+        role="group"
+        aria-label="Zoom"
+        className="floating flex h-12 items-center gap-0.5 rounded-full px-2 touch:h-[3.375rem] touch:px-1"
+      >
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -58,9 +62,8 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
               size="icon"
               onClick={handleZoomOut}
               disabled={zoom <= min}
-              className="h-7 w-7"
             >
-              <Minus className="h-3.5 w-3.5" />
+              <Minus />
               <span className="sr-only">Zoom Out</span>
             </Button>
           </TooltipTrigger>
@@ -73,7 +76,7 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
           <TooltipTrigger asChild>
             <button
               onClick={onResetZoom}
-              className="min-w-[50px] text-center text-xs font-medium tabular-nums px-1 py-1 rounded-md hover:bg-accent transition-colors cursor-pointer"
+              className="h-8 min-w-[46px] rounded-full px-1 text-center text-xs font-medium tabular-nums transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:h-11 touch:min-w-[3.25rem]"
             >
               {displayPercent}%
             </button>
@@ -90,9 +93,8 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
               size="icon"
               onClick={handleZoomIn}
               disabled={zoom >= max}
-              className="h-7 w-7"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus />
               <span className="sr-only">Zoom In</span>
             </Button>
           </TooltipTrigger>
@@ -101,17 +103,12 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
           </TooltipContent>
         </Tooltip>
 
-        <div className="w-px h-5 bg-border mx-1" />
+        <div className="mx-1 h-5 w-px bg-border" />
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onZoomToFit}
-              className="h-7 w-7"
-            >
-              <Maximize className="h-3.5 w-3.5" />
+            <Button variant="ghost" size="icon" onClick={onZoomToFit}>
+              <Maximize />
               <span className="sr-only">Zoom to Fit</span>
             </Button>
           </TooltipTrigger>
@@ -122,13 +119,8 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onResetZoom}
-              className="h-7 w-7"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
+            <Button variant="ghost" size="icon" onClick={onResetZoom}>
+              <RotateCcw />
               <span className="sr-only">Reset View</span>
             </Button>
           </TooltipTrigger>

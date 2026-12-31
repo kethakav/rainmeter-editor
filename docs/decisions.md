@@ -8,6 +8,26 @@ Add an entry in the same commit as the change when a choice isn't obvious from
 the code: what was decided, why, and what would break if it were undone.
 Newest first. If a decision is reversed, edit its entry instead of deleting it.
 
+## The look is rebuilt from the website's pictures
+
+`src/index.css`, `tailwind.config.js`, `src/components`. The first restyled
+version was never pushed, so sizes and colors were measured from the pictures in
+the website's repository (`src/assets/shots/editor*`, `step-*`): a 1364x772 window,
+12px around the panels, 36px fields with 10px corners, 32px pills, 48px bars.
+Where the pictures disagree with each other (panel corners of 12 and 16px), one
+value is used everywhere.
+
+- **The canvas fills the window and the panels float over it.** `CanvasRenderer`
+  measures the free part between them and passes it to `Stage.resize`; fitting
+  and zooming use that part, never the canvas size.
+- **The interface font is named "Editor UI"** in CSS, not "Instrument Sans".
+  Fonts that users import are added to the same page by their own name, so a
+  user's Instrument Sans Bold would otherwise change the interface.
+- **`src/components/ui` was edited by hand** for shapes and colors. Updating a
+  component with the shadcn tool would undo that.
+- **Bigger controls depend on the pointer (`touch:`), not on the width**, so a
+  narrow window on a PC stays compact and a tablet doesn't.
+
 ## One build for the app and the browser, chosen at startup
 
 `src/platform/index.ts`. `platform` is loaded with a dynamic import depending on

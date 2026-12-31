@@ -1,20 +1,9 @@
-import { ColorField, OpacityField } from "./ColorField";
 import { useSelectedMeter } from "@/hooks/use-editor";
-import { MaxSpeedField, SelectField } from "./MeasureFields";
 import { BAR_MEASURES, findBarMeasure } from "@/services/measures";
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarSeparator,
-} from "../ui/sidebar";
-import PropertyInput from "../customUI/PropertyInput";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
+import { ColorField, OpacityField } from "./ColorField";
+import { PositionFields, SizeFields } from "./FrameFields";
+import { MaxSpeedField, SelectField } from "./MeasureFields";
+import { FieldPair, Section } from "./Section";
 
 // Rainmeter's BarOrientation and Flip, as one choice.
 const DIRECTIONS = [
@@ -39,80 +28,36 @@ const BarLayerProperties: React.FC = () => {
   )!;
 
   return (
-    <div>
-      <SidebarGroup>
-        <SidebarGroupLabel>Bar Properties</SidebarGroupLabel>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Transform</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* X Position */}
-          <PropertyInput
-            id="bar-x"
-            label="X"
-            value={String(bar.x)}
-            onChange={(value) => change({ x: Number(value) })}
+    <>
+      <Section label="Shows">
+        <SelectField
+          id="bar-measure"
+          label="Bar measure"
+          value={layer.measure}
+          options={BAR_MEASURES}
+          onChange={setMeasure}
+        />
+        {findBarMeasure(layer.measure)?.category === "net" && (
+          <MaxSpeedField
+            value={bar.maxSpeed}
+            onChange={(maxSpeed) => change({ maxSpeed })}
           />
-
-          {/* Y Position */}
-          <PropertyInput
-            id="bar-y"
-            label="Y"
-            value={String(bar.y)}
-            onChange={(value) => change({ y: Number(value) })}
-          />
-        </div>
-        <div className="flex space-x-4 px-2 py-2">
-          {/* Width */}
-          <PropertyInput
-            id="bar-width"
-            label="W"
-            min={1}
-            value={String(bar.w)}
-            onChange={(value) => change({ w: Number(value) })}
-          />
-
-          {/* Height */}
-          <PropertyInput
-            id="bar-height"
-            label="H"
-            min={1}
-            value={String(bar.h)}
-            onChange={(value) => change({ h: Number(value) })}
-          />
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Fill Direction</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
-          <Select
-            value={direction.id}
-            onValueChange={(id) => {
-              const { orientation, flip } = DIRECTIONS.find(
-                (d) => d.id === id,
-              )!;
-              change({ orientation, flip });
-            }}
-          >
-            <SelectTrigger id="bar-direction" className="w-52 shadow-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {DIRECTIONS.map((d) => (
-                <SelectItem key={d.id} value={d.id}>
-                  {d.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Foreground</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
+        )}
+      </Section>
+      <Section label="Fills">
+        <SelectField
+          id="bar-direction"
+          label="Fill direction"
+          value={direction.id}
+          options={DIRECTIONS}
+          onChange={(id) => {
+            const { orientation, flip } = DIRECTIONS.find((d) => d.id === id)!;
+            change({ orientation, flip });
+          }}
+        />
+      </Section>
+      <Section label="Bar color">
+        <FieldPair>
           <ColorField
             id="bar-foreground-color"
             value={bar.barColor}
@@ -123,12 +68,10 @@ const BarLayerProperties: React.FC = () => {
             value={bar.barOpacity}
             onChange={(barOpacity) => change({ barOpacity })}
           />
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SidebarGroup>
-        <SidebarGroupLabel>Background</SidebarGroupLabel>
-        <div className="flex space-x-4 px-2 py-2">
+        </FieldPair>
+      </Section>
+      <Section label="Background color">
+        <FieldPair>
           <ColorField
             id="bar-background-color"
             value={bar.solidColor}
@@ -139,23 +82,15 @@ const BarLayerProperties: React.FC = () => {
             value={bar.solidOpacity}
             onChange={(solidOpacity) => change({ solidOpacity })}
           />
-        </div>
-      </SidebarGroup>
-      <SidebarSeparator />
-      <SelectField
-        id="bar-measure"
-        label="Bar Measure"
-        value={layer.measure}
-        options={BAR_MEASURES}
-        onChange={setMeasure}
-      />
-      {findBarMeasure(layer.measure)?.category === "net" && (
-        <MaxSpeedField
-          value={bar.maxSpeed}
-          onChange={(maxSpeed) => change({ maxSpeed })}
-        />
-      )}
-    </div>
+        </FieldPair>
+      </Section>
+      <Section label="Size">
+        <SizeFields prefix="bar" value={bar} onChange={change} />
+      </Section>
+      <Section label="Position">
+        <PositionFields prefix="bar" value={bar} onChange={change} />
+      </Section>
+    </>
   );
 };
 

@@ -82,7 +82,7 @@ Alternatively, you can also find releases on the [GitHub Releases](https://githu
 - Use the toolbar to add text, images, bars, and rotators to your canvas.
 - Arrange and configure layers using the sidebars.
 - Export your skin via the Export button; the app will generate a Rainmeter-compatible folder with all assets and an `.ini` file.
-- Save Project and Import Project store and open your work as `.rmproj` files.
+- Save and Open store and open your work as `.rmproj` files.
 
 ## Community & Support
 
