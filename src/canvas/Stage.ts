@@ -240,10 +240,11 @@ export class Stage {
     const px = 1 / this.view.zoom;
     const selected = layerManager.getSelectedLayers();
     if (!this.textField) {
-      for (const layer of selected)
-        this.outline(this.frameOf(layer.meter), BLUE);
+      for (const { meter, visible } of selected) {
+        if (visible) this.outline(this.frameOf(meter), BLUE);
+      }
       const only = layerManager.getSelectedLayer();
-      if (only) this.drawHandles(only);
+      if (only?.visible) this.drawHandles(only);
     }
 
     const { width, height } = layerManager.skin;

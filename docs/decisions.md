@@ -90,6 +90,13 @@ W and H would grow the box and not the needle. Rotators are written unscaled wit
 before stretching it into W and H, which distorts pictures that don't have their
 own proportions; those get a `TransformationMatrix` instead.
 
+## Hidden layers aren't exported
+
+`buildSkinIni` skips them, with their measures, fonts and images: what the canvas
+shows is what the skin has. Rainmeter's `Hidden=1` would keep them in the skin for
+actions that show and hide meters. When the editor gets actions, that needs a
+setting of its own.
+
 ## Undo/redo stores whole-project snapshots, recorded after interactions
 
 `undoRedo.ts` + `History.ts`. Each step is the JSON from `getProjectSnapshot()`,

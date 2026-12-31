@@ -16,25 +16,11 @@ import {
   projectFontFamilies,
   serializeProject,
 } from "./ProjectSerializer";
+import { automaticNumber, copyName, typeLabel } from "./layerNames";
 import { sampleText } from "./sampleText";
 import { defaultTextFont, SingleFontLoad } from "./singleFontLoad";
 
 type Listener = () => void;
-
-const SHAPE_NAMES: Record<ShapeSubType, string> = {
-  rect: "Rectangle",
-  circle: "Circle",
-  triangle: "Triangle",
-  line: "Line",
-};
-
-const TYPE_NAMES: Record<LayerType, string> = {
-  [LayerType.TEXT]: "Text",
-  [LayerType.SHAPE]: "Shape",
-  [LayerType.IMAGE]: "Image",
-  [LayerType.ROTATOR]: "Rotator",
-  [LayerType.BAR]: "Bar",
-};
 
 const DEFAULT_MEASURES: Partial<Record<LayerType, string>> = {
   [LayerType.TEXT]: "custom-text",
@@ -126,12 +112,10 @@ class LayerManager {
   private addLayer(meter: Meter, imageSrc = "") {
     const type = meter.type as LayerType;
     this.layerCounts[type] += 1;
-    const label =
-      meter.type === "shape" ? SHAPE_NAMES[meter.shape] : TYPE_NAMES[type];
     const layer: LayerConfig = {
-      id: `layer_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`,
+      id: newLayerId(),
       type,
-      name: `${label}${this.layerCounts[type]}`,
+      name: `${typeLabel(meter)}${this.layerCounts[type]}`,
       visible: true,
       locked: false,
       measure: DEFAULT_MEASURES[type] ?? "",
@@ -249,7 +233,8 @@ class LayerManager {
   }
 
   public nudgeSelectedLayers(dx: number, dy: number): void {
-    for (const { id, meter } of this.getSelectedLayers()) {
+    for (const { id, meter, locked } of this.getSelectedLayers()) {
+      if (locked) continue;
       this.updateMeter(id, { x: meter.x + dx, y: meter.y + dy });
     }
   }
@@ -258,8 +243,10 @@ class LayerManager {
     this.removeLayers([id]);
   }
 
+  /** Locked layers stay; their delete button in the layer list still works. */
   public removeSelectedLayers(): void {
-    this.removeLayers(this.selectedIds);
+    const unlocked = this.getSelectedLayers().filter((l) => !l.locked);
+    this.removeLayers(unlocked.map((l) => l.id));
   }
 
   private removeLayers(ids: readonly string[]) {
@@ -279,6 +266,41 @@ class LayerManager {
   /** Set the order of all layers, bottom to top. */
   public reorderLayers(ids: string[]): void {
     this.layers = ids.flatMap((id) => this.getLayer(id) ?? []);
+    this.notifyLayerChange();
+  }
+
+  /** An empty name keeps the old one. */
+  public renameLayer(id: string, name: string): void {
+    const trimmed = name.trim();
+    if (trimmed) this.updateLayer(id, { name: trimmed });
+  }
+
+  /** Copy layers, each right above its original, and select the copies. */
+  public duplicateLayers(ids: readonly string[]): void {
+    const names = this.layers.map((layer) => layer.name);
+    const copies: string[] = [];
+    this.layers = this.layers.flatMap((layer) => {
+      if (!ids.includes(layer.id)) return [layer];
+      const { meter, type } = layer;
+      let name: string;
+      if (automaticNumber(layer.name, meter) !== null) {
+        this.layerCounts[type] += 1;
+        name = `${typeLabel(meter)}${this.layerCounts[type]}`;
+      } else name = copyName(layer.name, names);
+      names.push(name);
+      const copy: LayerConfig = {
+        ...layer,
+        id: newLayerId(),
+        name,
+        visible: true,
+        locked: false,
+        meter: { ...meter, x: meter.x + 10, y: meter.y + 10 },
+      };
+      copies.push(copy.id);
+      return [layer, copy];
+    });
+    if (copies.length === 0) return;
+    this.selectedIds = copies;
     this.notifyLayerChange();
   }
 
@@ -371,7 +393,7 @@ class LayerManager {
     ]);
 
     const { layers, skin } = serializeProject(project); // Detached copy.
-    this.layers = layers;
+    this.layers = layers.map(withCurrentSample);
     this.skin = skin;
     this.selectedIds = isUndoStep
       ? this.selectedIds.filter((id) => this.getLayer(id))
@@ -393,7 +415,7 @@ class LayerManager {
   private syncLayerCounts() {
     this.layerCounts = this.zeroCounts();
     for (const layer of this.layers) {
-      const n = Number(layer.name.match(/(\d+)$/)?.[1] ?? 0);
+      const n = automaticNumber(layer.name, layer.meter) ?? 0;
       this.layerCounts[layer.type] = Math.max(this.layerCounts[layer.type], n);
     }
   }
@@ -403,6 +425,18 @@ class LayerManager {
     return [...this.layers];
   }
 }
+
+/** Older projects may hold another sample text for a measure. */
+function withCurrentSample(layer: LayerConfig): LayerConfig {
+  const text = sampleText(layer.measure);
+  if (layer.meter.type !== "text" || !text || layer.measure === "custom-text") {
+    return layer;
+  }
+  return { ...layer, meter: { ...layer.meter, text } };
+}
+
+const newLayerId = () =>
+  `layer_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
 
 const naturalSize = (image: HTMLImageElement) => ({
   width: image.naturalWidth,

@@ -1,4 +1,4 @@
-// Editor-wide keyboard shortcuts (tools, delete, nudge, undo, save/open). Called
+// Editor-wide keyboard shortcuts (tools, delete, duplicate, nudge, undo, save/open). Called
 // from the window keydown listener in CanvasRenderer.
 import { layerManager } from "./LayerManager";
 import { openProjectAction, saveProjectAction } from "./projectActions";
@@ -60,6 +60,12 @@ export function handleEditorShortcut(e: KeyboardEvent): boolean {
       void redo();
       return true;
     }
+  }
+
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "d") {
+    // Handled even with nothing selected: the browser would add a bookmark.
+    layerManager.duplicateLayers(layerManager.selectedIds);
+    return true;
   }
 
   const hasModifier = e.ctrlKey || e.metaKey || e.altKey;

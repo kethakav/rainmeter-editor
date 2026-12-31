@@ -35,9 +35,9 @@ const SAMPLES: Record<string, string> = {
   "net-download": "2.4 MB/s",
   "net-upload": "310.5 kB/s",
   "disk-c-label": "Windows",
-  "disk-c-total-space": "123456789 B",
-  "disk-c-free-space": "123456789 B",
-  "disk-c-used-space": "123456789 B",
+  "disk-c-total-space": "237.9 GB",
+  "disk-c-free-space": "112.6 GB",
+  "disk-c-used-space": "125.3 GB",
 };
 
 export const sampleText = (measure: string): string | undefined =>

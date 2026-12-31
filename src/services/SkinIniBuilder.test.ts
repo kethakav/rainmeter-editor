@@ -340,6 +340,36 @@ describe("buildSkinIni", () => {
     expect(missing).toEqual([]);
   });
 
+  it("leaves out hidden layers, with their fonts and images", () => {
+    const hidden = [
+      textLayer("Text1", "custom-text", { font: "Nestor Bold" }),
+      rotatorLayer("Rotator1", "rotator-time-second"),
+    ].map((l) => ({ ...l, visible: false }));
+    const { ini, fontsToCopy, imagesToCopy } = buildSkinIni(
+      [...hidden, barLayer("Bar1", "bar-cpu")],
+      skin,
+      fonts,
+      metadata,
+      false,
+    );
+    expect(ini.match(/^Meter=.*/gm)).toEqual(["Meter=Bar"]);
+    expect([fontsToCopy, imagesToCopy]).toEqual([[], []]);
+  });
+
+  it("uses safe, unique section names for renamed layers", () => {
+    const { ini } = buildSkinIni(
+      [barLayer("CPU load", "bar-cpu"), barLayer("CPU load", "bar-cpu")],
+      skin,
+      [],
+      metadata,
+      false,
+    );
+    expect(ini).toContain("[CPUload]\nMeter=Bar\nMeasureName=MeasureCPUload\n");
+    expect(ini).toContain(
+      "[CPUload_2]\nMeter=Bar\nMeasureName=MeasureCPUload_2\n",
+    );
+  });
+
   it("has unique measure IDs", () => {
     const ids = [...TEXT_MEASURES, ...ROTATOR_MEASURES, ...BAR_MEASURES].map(
       (m) => m.id,

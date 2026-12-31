@@ -23,14 +23,11 @@ import {
   arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
-  useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { layerManager } from "@/services/LayerManager";
-import { Button } from "./ui/button";
 import { useEditor } from "@/hooks/use-editor";
-import type { LayerConfig } from "@/types/layers";
+import { LayerItem } from "./LayerItem";
 import {
   closestCenter,
   DndContext,
@@ -41,7 +38,6 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { Type, Image, Gauge, Minus, Trash, Square } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { version } from "../../package.json";
 import { platform } from "@/platform";
@@ -50,61 +46,6 @@ import {
   openProjectAction,
   saveProjectAction,
 } from "@/services/projectActions";
-
-interface SortableItemProps {
-  layer: LayerConfig;
-  isSelected: boolean;
-}
-
-const SortableItem: React.FC<SortableItemProps> = ({ layer, isSelected }) => {
-  const { attributes, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: layer.id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
-  const handleClick = () => {
-    layerManager.selectLayer(layer.id);
-  };
-
-  const handleDelete = () => {
-    layerManager.removeLayer(layer.id);
-  };
-
-  return (
-    <div ref={setNodeRef} style={style} className="flex items-center group">
-      {" "}
-      {/* Added hover effect for the item */}
-      <SidebarMenuButton
-        {...attributes}
-        {...listeners}
-        className="flex-grow justify-start"
-        variant={isSelected ? "outline" : "default"}
-        onClick={handleClick}
-      >
-        <span>
-          {/* Conditional rendering for icons based on layer type */}
-          {layer.type === "text" && <Type style={{ height: "14px" }} />}
-          {layer.type === "image" && <Image style={{ height: "14px" }} />}
-          {layer.type === "rotator" && <Gauge style={{ height: "14px" }} />}
-          {layer.type === "bar" && <Minus style={{ height: "14px" }} />}
-          {layer.type === "shape" && <Square style={{ height: "14px" }} />}
-        </span>
-        <span className={``}>{layer.name.replace(/(\D)(\d)/, "$1 $2")}</span>
-      </SidebarMenuButton>
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={handleDelete}
-        className="text-sidebar-foreground/20 hover:text-destructive"
-      >
-        <Trash />
-      </Button>
-    </div>
-  );
-};
 
 const SidebarLeft: React.FC = () => {
   // The list shows the top layer first.
@@ -222,7 +163,7 @@ const SidebarLeft: React.FC = () => {
               >
                 {layers.map((layer) => (
                   <SidebarMenuItem key={layer.id} className="px-2">
-                    <SortableItem
+                    <LayerItem
                       layer={layer}
                       isSelected={selectedIds.includes(layer.id)}
                     />

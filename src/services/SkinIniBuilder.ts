@@ -14,6 +14,7 @@ import {
   findTextMeasure,
   MeasureSection,
 } from "./measures";
+import { createSectionNamer } from "./layerNames";
 
 // Types for Rainmeter Skin Components
 interface RainmeterMetadata {
@@ -214,6 +215,8 @@ export interface ExportLayer {
   measure: string;
   imageSrc: string;
   meter: Meter;
+  /** Hidden layers aren't exported. Default true. */
+  visible?: boolean;
 }
 
 export interface SkinIniResult {
@@ -415,8 +418,13 @@ export function buildSkinIni(
     });
   };
 
-  for (const layer of layers) {
-    const { meter, name } = layer;
+  const sectionName = createSectionNamer();
+  for (const original of layers) {
+    // What is hidden in the editor isn't part of the skin.
+    if (original.visible === false) continue;
+    const { meter } = original;
+    const name = sectionName(original.name, meter);
+    const layer = { ...original, name };
     const base = "Measure" + name;
     if (meter.type === "text") {
       const font = systemFonts.find((f) => f.name === meter.font);

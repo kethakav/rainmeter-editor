@@ -14,6 +14,9 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [layers] The layer list can hide, lock, rename (also by double-click) and duplicate layers (Ctrl+D). Deleting moved into each row's menu. Locked layers can't be picked, nudged or deleted from the canvas
+- [export] Hidden layers aren't exported. Section names come from layer names, made safe and unique (`layerNames.ts`)
+- [text] Disk sizes export like "112.6 GB" instead of raw bytes
 - [export] RAM measures (used in % or GB, free, total) and network measures (download, upload) for text, bars and rotators. Network bars and rotators have a "Full at" speed, 100 Mbps by default
 - [ui] Measure dropdowns in all panels come from the measure tables (`MeasureFields.tsx`)
 - [text] Left, center and right alignment (`StringAlign`): X is that side of the text, so changing values like clocks grow from there. Changing it leaves the text in place

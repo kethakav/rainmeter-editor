@@ -262,21 +262,24 @@ export const TEXT_MEASURES: TextMeasureDef[] = [
     category: "disk",
     label: "Disk C Total Space",
     sections: diskC({ Total: "1" }),
-    text: "%1 B",
+    text: "%1B",
+    format: BYTES,
   },
   {
     id: "disk-c-free-space",
     category: "disk",
     label: "Disk C Free Space",
     sections: diskC(),
-    text: "%1 B",
+    text: "%1B",
+    format: BYTES,
   },
   {
     id: "disk-c-used-space",
     category: "disk",
     label: "Disk C Used Space",
     sections: diskC({ InvertMeasure: "1" }),
-    text: "%1 B",
+    text: "%1B",
+    format: BYTES,
   },
 ];
 

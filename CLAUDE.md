@@ -26,7 +26,7 @@ A visual editor for [Rainmeter](https://www.rainmeter.net/) skins. Users place l
 - `src/components/CanvasRenderer.tsx` — puts the Stage on the page and wires keyboard and file drops.
 - `src/hooks/use-editor.ts` — React's view of LayerManager: `useEditor`, `useSelectedLayer`, `useSelectedMeter(type)` for panels.
 - `src/services/imageCache.ts` — loaded pictures by `imageSrc`. Layer types (`LayerConfig`, `LayerType`, ...) live in `src/types/layers.ts`.
-- `src/components/sidebar-left.tsx` — layer list (drag-reorder with `@dnd-kit`).
+- `src/components/sidebar-left.tsx` — layer list (drag-reorder with `@dnd-kit`); `LayerItem.tsx` is one row. `src/services/layerNames.ts` (pure): automatic names, copies, and the INI section names made from them.
 - `src/components/sidebar-right.tsx` — picks the panel in `src/components/PropertiesSidebar/*Properties.tsx` by layer type.
 - `src/services/SkinIniBuilder.ts` — `buildSkinIni()`: **pure** INI generation (no Tauri/fs), via the `RainmeterSkinExporter` class. Looks up `layer.measure` IDs (e.g. `"date-yyyy-mm-dd"`) in `measures.ts`. Returns the INI plus the fonts/images to copy.
 - `src/services/measures.ts` — **measure tables** (`TEXT_MEASURES`, `ROTATOR_MEASURES`, `BAR_MEASURES`): ID, dropdown label, category and the exported `[Measure]` sections. Both the properties panels and the exporter read them.
