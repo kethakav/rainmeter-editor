@@ -4,7 +4,8 @@
 import { ExportFormat, ExportResult, platform } from "@/platform";
 import { layerManager } from "./LayerManager";
 import { localFontManager } from "./LocalFontManager";
-import { getImage } from "./imageCache";
+import { shownSize } from "@/meters/image";
+import { getImage, naturalSize } from "./imageCache";
 import { buildSkinIni, ExportLayer, SkinMetadata } from "./SkinIniBuilder";
 
 // Characters Windows doesn't allow in folder names.
@@ -18,8 +19,9 @@ const isStretched = ({ meter, imageSrc }: ExportLayer) => {
   const image = getImage(imageSrc);
   if (meter.type !== "image" || !image) return false;
   // Allow for sizes rounded to whole pixels.
-  const h = (meter.w * image.naturalHeight) / image.naturalWidth;
-  const w = (meter.h * image.naturalWidth) / image.naturalHeight;
+  const { width, height } = shownSize(meter, naturalSize(image));
+  const h = (meter.w * height) / width;
+  const w = (meter.h * width) / height;
   return Math.abs(h - meter.h) > 1 && Math.abs(w - meter.w) > 1;
 };
 

@@ -19,6 +19,10 @@ behavior changed: scan the area tags, then `git show <hash>`.
 - [ui] Properties panels start with what a layer shows, then font, color, size and position (`Section.tsx`, `FrameFields.tsx`); text alignment sits beside the angle
 - [canvas] The canvas fills the window behind the panels; Zoom to Fit and the zoom buttons use the part they leave free
 - [ui] Bigger controls on touch screens (`touch:` in Tailwind); long file names no longer push the Choose button out of the missing-images dialog
+- [image] Crop (double-click a picture or use the panel; drag the sides, or the picture behind them), tint, opacity and greyscale: `ImageCrop`, `ImageTint`, `Greyscale`
+- [layers] The layer list can hide, lock, rename (also by double-click) and duplicate layers (Ctrl+D). Deleting moved into each row's menu. Locked layers can't be picked, nudged or deleted from the canvas
+- [export] Hidden layers aren't exported. Section names come from layer names, made safe and unique (`layerNames.ts`)
+- [text] Disk sizes export like "112.6 GB" instead of raw bytes
 - [export] RAM measures (used in % or GB, free, total) and network measures (download, upload) for text, bars and rotators. Network bars and rotators have a "Full at" speed, 100 Mbps by default
 - [ui] Measure dropdowns in all panels come from the measure tables (`MeasureFields.tsx`)
 - [text] Left, center and right alignment (`StringAlign`): X is that side of the text, so changing values like clocks grow from there. Changing it leaves the text in place

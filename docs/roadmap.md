@@ -7,7 +7,7 @@ Based on a review of the `rainmeter-editor` codebase (specifically `ExportToINI.
 ### 1. Canvas & Editing
 
 - **Interactive Canvas**: Drag, drop, resize, and rotate elements.
-- **Layer Management**: Reordering (drag-and-drop), selecting, and deleting layers via a left sidebar.
+- **Layer Management**: Reordering (drag-and-drop), selecting, renaming, hiding, locking, duplicating and deleting layers via a left sidebar.
 - **Property Editing**: Modifying X, Y, dimensions, rotation, color, opacity, font size, and specific measure properties.
 
 ### 2. Supported Meters (Visuals)

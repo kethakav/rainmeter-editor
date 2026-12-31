@@ -5,6 +5,7 @@ import type { ShapeSubType } from "@/types/layers";
 import { newBar } from "./bar";
 import { Point, rotate } from "./frame";
 import type { Meter } from "./index";
+import { newImage } from "./image";
 import { newRotator } from "./rotator";
 import { newShape } from "./shape";
 import { newText } from "./text";
@@ -77,7 +78,7 @@ function image(object: Data): Meter {
   const h = n(object.height, 0) * n(object.scaleY, 1);
   const c = middle(object, w, h, "center");
   return {
-    type: "image",
+    ...newImage(c, { width: w, height: h }),
     x: c.x - w / 2,
     y: c.y - h / 2,
     w,

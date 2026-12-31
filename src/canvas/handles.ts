@@ -40,11 +40,15 @@ const TURN_DISTANCE = 26;
 const isLine = (meter: Meter) =>
   meter.type === "shape" && meter.shape === "line";
 
-/** `zoom` keeps distances the same on screen at every zoom level. */
+/**
+ * `zoom` keeps distances the same on screen at every zoom level. While cropping,
+ * there are only handles for the sides.
+ */
 export function placeHandles(
   meter: Meter,
   frame: Frame,
   zoom: number,
+  isCropping = false,
 ): PlacedHandle[] {
   if (meter.type === "rotator") return [{ kind: "pivot", at: pivot(meter) }];
   const places: number[][] = [];
@@ -62,7 +66,7 @@ export function placeHandles(
     fy,
     at: framePoint(frame, fx, fy),
   }));
-  if (meter.type !== "bar") {
+  if (meter.type !== "bar" && !isCropping) {
     const above = -TURN_DISTANCE / zoom / (frame.h || 1);
     handles.push({ kind: "turn", at: framePoint(frame, 0.5, above) });
   }

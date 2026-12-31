@@ -11,10 +11,11 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ExportFormat, platform } from "@/platform";
 import { exportSkin } from "@/services/ExportToINI";
+import { typeLabel } from "@/services/layerNames";
 import { layerManager } from "@/services/LayerManager";
 import type { SkinMetadata } from "@/services/SkinIniBuilder";
 import ExportModal from "./ExportModal";
-import { layerLook } from "./layerLook";
+import { LAYER_ICONS } from "./layerIcons";
 import BarLayerProperties from "./PropertiesSidebar/BarProperties";
 import ImageLayerProperties from "./PropertiesSidebar/ImageProperties";
 import RotatorLayerProperties from "./PropertiesSidebar/RotatorProperties";
@@ -61,7 +62,7 @@ export function SidebarRight({
   };
 
   const { name, icon: Icon } = meter
-    ? layerLook(meter)
+    ? { name: typeLabel(meter), icon: LAYER_ICONS[typeLabel(meter)] }
     : selectedCount > 1
       ? { name: `${selectedCount} layers`, icon: Layers }
       : { name: "Skin", icon: Frame };

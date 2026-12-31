@@ -1,4 +1,4 @@
-import { Bug, FilePlus, FolderOpen, Save, Trash2 } from "lucide-react";
+import { Bug, FilePlus, FolderOpen, Save } from "lucide-react";
 import { FaDiscord, FaReddit } from "react-icons/fa";
 import {
   closestCenter,
@@ -14,10 +14,8 @@ import {
   arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
-  useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import {
   Sidebar,
   SidebarContent,
@@ -25,7 +23,6 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar";
 import { useEditor } from "@/hooks/use-editor";
-import { cn } from "@/lib/utils";
 import { platform } from "@/platform";
 import { layerManager } from "@/services/LayerManager";
 import {
@@ -33,69 +30,12 @@ import {
   openProjectAction,
   saveProjectAction,
 } from "@/services/projectActions";
-import type { LayerConfig } from "@/types/layers";
 import { version } from "../../package.json";
-import { layerLook } from "./layerLook";
+import { LayerItem } from "./LayerItem";
 import Logo from "./Logo";
 import { ModeToggle } from "./mode-toggle";
 import { Button } from "./ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-
-interface SortableItemProps {
-  layer: LayerConfig;
-  isSelected: boolean;
-}
-
-const SortableItem: React.FC<SortableItemProps> = ({ layer, isSelected }) => {
-  const { attributes, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: layer.id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
-  const { icon: Icon } = layerLook(layer.meter);
-  const name = layer.name.replace(/(\D)(\d)/, "$1 $2");
-
-  return (
-    <li
-      ref={setNodeRef}
-      style={style}
-      className={cn(
-        "group flex h-9 items-center rounded-lg text-[0.8125rem] transition-colors touch:h-11 touch:text-sm",
-        isSelected ? "bg-accent font-medium" : "hover:bg-muted",
-      )}
-    >
-      <button
-        {...attributes}
-        {...listeners}
-        aria-current={isSelected}
-        className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg pl-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => layerManager.selectLayer(layer.id)}
-      >
-        <Icon
-          className={cn(
-            "h-4 w-4 shrink-0",
-            !isSelected && "text-muted-foreground",
-          )}
-        />
-        <span className="truncate">{name}</span>
-      </button>
-      {/* On the selected layer, and on the one under the mouse or in focus. */}
-      <button
-        onClick={() => layerManager.removeLayer(layer.id)}
-        className={cn(
-          "flex h-full w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 touch:w-11",
-          !isSelected && "opacity-0 touch:hidden",
-        )}
-      >
-        <Trash2 className="h-4 w-4" />
-        <span className="sr-only">Delete {name}</span>
-      </button>
-    </li>
-  );
-};
 
 /** A page about the editor, opened outside it. */
 const FooterLink: React.FC<{
@@ -210,7 +150,7 @@ const SidebarLeft: React.FC = () => {
             No layers yet.
           </p>
         )}
-        <ul className="grid gap-1">
+        <ul className="grid grid-cols-1 gap-1">
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
@@ -222,7 +162,7 @@ const SidebarLeft: React.FC = () => {
               strategy={verticalListSortingStrategy}
             >
               {layers.map((layer) => (
-                <SortableItem
+                <LayerItem
                   key={layer.id}
                   layer={layer}
                   isSelected={selectedIds.includes(layer.id)}

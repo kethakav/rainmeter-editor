@@ -197,6 +197,34 @@ describe("buildSkinIni", () => {
     await expect(ini).toMatchFileSnapshot(snap("image"));
   });
 
+  it("crops, greys and tints images", () => {
+    const image = newImage({ x: 200, y: 150 }, { width: 100, height: 50 });
+    const options = (values: Partial<typeof image>) =>
+      buildSkinIni(
+        [layer("Image1", { ...image, ...values }, "", "C:/images/logo.png")],
+        skin,
+        [],
+        metadata,
+        false,
+      ).ini.match(/^(ImageCrop|Greyscale|ImageTint)=.*/gm);
+    expect(options({})).toBeNull();
+    expect(options({ opacity: 0.5 })).toEqual(["ImageTint=255,255,255,128"]);
+    expect(
+      options({
+        cropX: 10,
+        cropY: 20,
+        cropW: 100,
+        cropH: 50,
+        greyscale: true,
+        tintColor: "#ff8000",
+      }),
+    ).toEqual([
+      "ImageCrop=10,20,100,50",
+      "Greyscale=1",
+      "ImageTint=255,128,0,255",
+    ]);
+  });
+
   it("turns stretched images with a matrix", () => {
     const image = layer(
       "Wide",
@@ -338,6 +366,36 @@ describe("buildSkinIni", () => {
   it("has sample text for every text measure", () => {
     const missing = TEXT_MEASURES.filter((m) => !sampleText(m.id));
     expect(missing).toEqual([]);
+  });
+
+  it("leaves out hidden layers, with their fonts and images", () => {
+    const hidden = [
+      textLayer("Text1", "custom-text", { font: "Nestor Bold" }),
+      rotatorLayer("Rotator1", "rotator-time-second"),
+    ].map((l) => ({ ...l, visible: false }));
+    const { ini, fontsToCopy, imagesToCopy } = buildSkinIni(
+      [...hidden, barLayer("Bar1", "bar-cpu")],
+      skin,
+      fonts,
+      metadata,
+      false,
+    );
+    expect(ini.match(/^Meter=.*/gm)).toEqual(["Meter=Bar"]);
+    expect([fontsToCopy, imagesToCopy]).toEqual([[], []]);
+  });
+
+  it("uses safe, unique section names for renamed layers", () => {
+    const { ini } = buildSkinIni(
+      [barLayer("CPU load", "bar-cpu"), barLayer("CPU load", "bar-cpu")],
+      skin,
+      [],
+      metadata,
+      false,
+    );
+    expect(ini).toContain("[CPUload]\nMeter=Bar\nMeasureName=MeasureCPUload\n");
+    expect(ini).toContain(
+      "[CPUload_2]\nMeter=Bar\nMeasureName=MeasureCPUload_2\n",
+    );
   });
 
   it("has unique measure IDs", () => {

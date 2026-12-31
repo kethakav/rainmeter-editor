@@ -11,8 +11,9 @@ import {
   Point,
 } from "@/meters/frame";
 import { alignFraction, cssFont, layoutText } from "@/meters/text";
+import { dragCrop, drawUncropped } from "@/meters/image";
 import { pivot } from "@/meters/rotator";
-import { getImage } from "@/services/imageCache";
+import { getImage, naturalSize } from "@/services/imageCache";
 import { layerManager } from "@/services/LayerManager";
 import type { LayerConfig } from "@/types/layers";
 import {
@@ -46,6 +47,12 @@ type Drag =
       layer: LayerConfig;
       frame: Frame;
       lines: SnapLines;
+    }
+  /** Without a handle: the picture behind the crop. */
+  | {
+      kind: "crop";
+      handle: { fx: number; fy: number } | null;
+      layer: LayerConfig;
     };
 
 export class Stage {
@@ -79,7 +86,7 @@ export class Stage {
     this.listen("pointerup", this.pointerUp);
     this.listen("pointercancel", this.pointerUp);
     this.listen("wheel", this.wheel, { passive: false });
-    this.listen("dblclick", (e) => this.editTextAt(this.toSkin(e)));
+    this.listen("dblclick", (e) => this.doubleClick(this.toSkin(e)));
     // Middle-click would start the browser's own scrolling.
     this.listen("mousedown", (e) => e.button === 1 && e.preventDefault());
   }
@@ -221,8 +228,19 @@ export class Stage {
     // The text field shows the text while it is being edited.
     if (this.textField?.dataset.layer === id) return;
     const image = imageSrc ? getImage(imageSrc) : undefined;
+    if (image && meter.type === "image" && this.cropping?.id === id) {
+      drawUncropped(this.ctx, meter, image);
+    }
     drawMeter(this.ctx, meter, image);
     if (imageSrc && !image) this.outline(this.frameOf(meter), "#c2334d");
+  }
+
+  private get cropping() {
+    return layerManager.getCroppingLayer();
+  }
+
+  private get isCropping() {
+    return this.cropping !== null;
   }
 
   private outline(frame: Frame, color: string) {
@@ -242,10 +260,11 @@ export class Stage {
     const px = 1 / this.view.zoom;
     const selected = layerManager.getSelectedLayers();
     if (!this.textField) {
-      for (const layer of selected)
-        this.outline(this.frameOf(layer.meter), BLUE);
+      for (const { meter, visible } of selected) {
+        if (visible) this.outline(this.frameOf(meter), BLUE);
+      }
       const only = layerManager.getSelectedLayer();
-      if (only) this.drawHandles(only);
+      if (only?.visible) this.drawHandles(only);
     }
 
     const { width, height } = layerManager.skin;
@@ -289,7 +308,12 @@ export class Stage {
     const frame = this.frameOf(meter);
     ctx.lineWidth = 1.5 * px;
     ctx.strokeStyle = BLUE;
-    for (const handle of placeHandles(meter, frame, this.view.zoom)) {
+    for (const handle of placeHandles(
+      meter,
+      frame,
+      this.view.zoom,
+      this.isCropping,
+    )) {
       const { x, y } = handle.at;
       ctx.beginPath();
       if (handle.kind === "turn") {
@@ -328,7 +352,12 @@ export class Stage {
     const frame = this.frameOf(layer.meter);
     let reach = (touch ? REACH.touch : REACH.mouse) / this.view.zoom;
     let handle: PlacedHandle | null = null;
-    for (const h of placeHandles(layer.meter, frame, this.view.zoom)) {
+    for (const h of placeHandles(
+      layer.meter,
+      frame,
+      this.view.zoom,
+      this.isCropping,
+    )) {
       const distance = Math.hypot(h.at.x - point.x, h.at.y - point.y);
       if (distance > reach) continue;
       reach = distance;
@@ -384,7 +413,16 @@ export class Stage {
     }
 
     const grip = this.handleAt(point, touch);
-    if (grip) {
+    const cropped = this.cropping;
+    if (cropped) {
+      const handle = grip?.handle.kind === "size" ? grip.handle : null;
+      if (handle || contains(this.frameOf(cropped.meter), point)) {
+        this.drag = { kind: "crop", handle, layer: cropped };
+        return;
+      }
+      // Clicking anywhere else finishes the crop and works as usual.
+      layerManager.setCropping(false);
+    } else if (grip) {
       const lines = this.snapLines([grip.layer.id]);
       this.drag = { kind: "handle", ...grip, lines };
       return;
@@ -450,6 +488,7 @@ export class Stage {
     }
     const point = this.toSkin(e);
     if (this.drag.kind === "marquee") this.dragMarquee(this.drag.base, point);
+    else if (this.drag.kind === "crop") this.dragCropTo(this.drag, point);
     else if (this.drag.kind === "move") this.dragLayers(this.drag, point, e);
     else this.dragHandle(this.drag, point, e);
     this.requestDraw();
@@ -513,6 +552,18 @@ export class Stage {
       const next = { x: meter.x + dx, y: meter.y + dy };
       layerManager.updateMeter(id, next);
     }
+  }
+
+  private dragCropTo(
+    { handle, layer }: Extract<Drag, { kind: "crop" }>,
+    to: Point,
+  ) {
+    const image = getImage(layer.imageSrc);
+    if (!image || layer.meter.type !== "image") return;
+    const from = this.start!.skin;
+    const by = { x: to.x - from.x, y: to.y - from.y };
+    const next = dragCrop(layer.meter, naturalSize(image), handle, by);
+    layerManager.updateMeter(layer.id, next);
   }
 
   private dragHandle(
@@ -601,6 +652,16 @@ export class Stage {
   };
 
   // Text editing =============================================================
+
+  /** Edit what was double-clicked: text, or the crop of a picture. */
+  private doubleClick(point: Point) {
+    const layer = this.layerAt(point, false);
+    if (layer?.type === "image" && getImage(layer.imageSrc)) {
+      const wasCropping = this.isCropping;
+      layerManager.select([layer.id]);
+      layerManager.setCropping(!wasCropping);
+    } else this.editTextAt(point);
+  }
 
   /** Edit text in place, with an ordinary text field over it. */
   private editTextAt(point: Point) {

@@ -4,37 +4,23 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import type { Meter } from "@/meters";
 import { newBar } from "@/meters/bar";
-import { newImage } from "@/meters/image";
+import { isCropped, newImage, shownSize } from "@/meters/image";
 import { newRotator } from "@/meters/rotator";
 import { newShape } from "@/meters/shape";
 import { newText } from "@/meters/text";
 import { platform } from "@/platform";
 import { LayerConfig, LayerType, ShapeSubType, Skin } from "@/types/layers";
-import { getImage, loadImage } from "./imageCache";
+import { getImage, loadImage, naturalSize } from "./imageCache";
 import {
   ProjectFile,
   projectFontFamilies,
   serializeProject,
 } from "./ProjectSerializer";
+import { automaticNumber, copyName, typeLabel } from "./layerNames";
 import { sampleText } from "./sampleText";
 import { defaultTextFont, SingleFontLoad } from "./singleFontLoad";
 
 type Listener = () => void;
-
-const SHAPE_NAMES: Record<ShapeSubType, string> = {
-  rect: "Rectangle",
-  circle: "Circle",
-  triangle: "Triangle",
-  line: "Line",
-};
-
-const TYPE_NAMES: Record<LayerType, string> = {
-  [LayerType.TEXT]: "Text",
-  [LayerType.SHAPE]: "Shape",
-  [LayerType.IMAGE]: "Image",
-  [LayerType.ROTATOR]: "Rotator",
-  [LayerType.BAR]: "Bar",
-};
 
 const DEFAULT_MEASURES: Partial<Record<LayerType, string>> = {
   [LayerType.TEXT]: "custom-text",
@@ -101,6 +87,7 @@ class LayerManager {
   // Tools ====================================================================
 
   setActiveTool(tool: string) {
+    if (tool !== "select") this.setCropping(false);
     this.activeTool = tool;
     this.toolChanges.emit();
   }
@@ -126,12 +113,10 @@ class LayerManager {
   private addLayer(meter: Meter, imageSrc = "") {
     const type = meter.type as LayerType;
     this.layerCounts[type] += 1;
-    const label =
-      meter.type === "shape" ? SHAPE_NAMES[meter.shape] : TYPE_NAMES[type];
     const layer: LayerConfig = {
-      id: `layer_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`,
+      id: newLayerId(),
       type,
-      name: `${label}${this.layerCounts[type]}`,
+      name: `${typeLabel(meter)}${this.layerCounts[type]}`,
       visible: true,
       locked: false,
       measure: DEFAULT_MEASURES[type] ?? "",
@@ -239,17 +224,20 @@ class LayerManager {
     } else if (meter.type === "image") {
       // Keep the scale the old picture was shown at.
       const old = getImage(layer.imageSrc);
-      const w = width * (old ? meter.w / naturalSize(old).width : 1);
-      const h = height * (old ? meter.h / naturalSize(old).height : 1);
+      const shown = old && shownSize(meter, naturalSize(old));
+      const w = width * (shown ? meter.w / shown.width : 1);
+      const h = height * (shown ? meter.h / shown.height : 1);
+      const values = { w, h, cropX: 0, cropY: 0, cropW: 0, cropH: 0 };
       const at = keepMiddle(meter, w, h);
-      this.updateLayer(id, { imageSrc, meter: { ...meter, w, h, ...at } });
+      this.updateLayer(id, { imageSrc, meter: { ...meter, ...values, ...at } });
     }
     // An undo step: picking a file ends with no pointer or key event here.
     this.listChanges.emit();
   }
 
   public nudgeSelectedLayers(dx: number, dy: number): void {
-    for (const { id, meter } of this.getSelectedLayers()) {
+    for (const { id, meter, locked } of this.getSelectedLayers()) {
+      if (locked) continue;
       this.updateMeter(id, { x: meter.x + dx, y: meter.y + dy });
     }
   }
@@ -258,8 +246,10 @@ class LayerManager {
     this.removeLayers([id]);
   }
 
+  /** Locked layers stay; their delete button in the layer list still works. */
   public removeSelectedLayers(): void {
-    this.removeLayers(this.selectedIds);
+    const unlocked = this.getSelectedLayers().filter((l) => !l.locked);
+    this.removeLayers(unlocked.map((l) => l.id));
   }
 
   private removeLayers(ids: readonly string[]) {
@@ -282,12 +272,48 @@ class LayerManager {
     this.notifyLayerChange();
   }
 
+  /** An empty name keeps the old one. */
+  public renameLayer(id: string, name: string): void {
+    const trimmed = name.trim();
+    if (trimmed) this.updateLayer(id, { name: trimmed });
+  }
+
+  /** Copy layers, each right above its original, and select the copies. */
+  public duplicateLayers(ids: readonly string[]): void {
+    const names = this.layers.map((layer) => layer.name);
+    const copies: string[] = [];
+    this.layers = this.layers.flatMap((layer) => {
+      if (!ids.includes(layer.id)) return [layer];
+      const { meter, type } = layer;
+      let name: string;
+      if (automaticNumber(layer.name, meter) !== null) {
+        this.layerCounts[type] += 1;
+        name = `${typeLabel(meter)}${this.layerCounts[type]}`;
+      } else name = copyName(layer.name, names);
+      names.push(name);
+      const copy: LayerConfig = {
+        ...layer,
+        id: newLayerId(),
+        name,
+        visible: true,
+        locked: false,
+        meter: { ...meter, x: meter.x + 10, y: meter.y + 10 },
+      };
+      copies.push(copy.id);
+      return [layer, copy];
+    });
+    if (copies.length === 0) return;
+    this.selectedIds = copies;
+    this.notifyLayerChange();
+  }
+
   toggleLayerVisibility(id: string): void {
     const layer = this.getLayer(id);
     if (layer) this.updateLayer(id, { visible: !layer.visible });
   }
 
   toggleLayerLock(id: string): void {
+    if (id === this.croppingId) this.croppingId = null;
     const layer = this.getLayer(id);
     if (layer) this.updateLayer(id, { locked: !layer.locked });
   }
@@ -302,6 +328,25 @@ class LayerManager {
       return;
     }
     this.selectedIds = [...ids];
+    this.croppingId = null;
+    this.changes.emit();
+  }
+
+  private croppingId: string | null = null;
+
+  /** The selected image layer while its crop is being edited on the canvas. */
+  public getCroppingLayer(): LayerConfig | null {
+    const layer = this.getSelectedLayer();
+    return layer && layer.id === this.croppingId ? layer : null;
+  }
+
+  /** Start or stop editing the crop of the selected image layer. */
+  public setCropping(on: boolean) {
+    const layer = this.getSelectedLayer();
+    const canCrop = layer?.type === LayerType.IMAGE && !layer.locked;
+    const id = on && canCrop ? layer.id : null;
+    if (id === this.croppingId) return;
+    this.croppingId = id;
     this.changes.emit();
   }
 
@@ -362,7 +407,14 @@ class LayerManager {
       ...projectFontFamilies(project).map((font) => SingleFontLoad(font)),
       ...project.layers.map(async ({ imageSrc, meter }) => {
         if (meter.type !== "image" && meter.type !== "rotator") return;
-        const size = { width: meter.w, height: meter.h };
+        // For a stand-in; a cropped picture was at least this large.
+        const size =
+          meter.type === "image" && isCropped(meter)
+            ? {
+                width: meter.cropX + meter.cropW,
+                height: meter.cropY + meter.cropH,
+              }
+            : { width: meter.w, height: meter.h };
         // A missing picture shows as an outline; its path is kept.
         await loadImage(imageSrc, size).catch((error) =>
           console.warn(`Could not load the image ${imageSrc}:`, error),
@@ -371,7 +423,7 @@ class LayerManager {
     ]);
 
     const { layers, skin } = serializeProject(project); // Detached copy.
-    this.layers = layers;
+    this.layers = layers.map(withCurrentSample);
     this.skin = skin;
     this.selectedIds = isUndoStep
       ? this.selectedIds.filter((id) => this.getLayer(id))
@@ -393,7 +445,7 @@ class LayerManager {
   private syncLayerCounts() {
     this.layerCounts = this.zeroCounts();
     for (const layer of this.layers) {
-      const n = Number(layer.name.match(/(\d+)$/)?.[1] ?? 0);
+      const n = automaticNumber(layer.name, layer.meter) ?? 0;
       this.layerCounts[layer.type] = Math.max(this.layerCounts[layer.type], n);
     }
   }
@@ -404,10 +456,17 @@ class LayerManager {
   }
 }
 
-const naturalSize = (image: HTMLImageElement) => ({
-  width: image.naturalWidth,
-  height: image.naturalHeight,
-});
+/** Older projects may hold another sample text for a measure. */
+function withCurrentSample(layer: LayerConfig): LayerConfig {
+  const text = sampleText(layer.measure);
+  if (layer.meter.type !== "text" || !text || layer.measure === "custom-text") {
+    return layer;
+  }
+  return { ...layer, meter: { ...layer.meter, text } };
+}
+
+const newLayerId = () =>
+  `layer_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
 
 /** Position that keeps the middle of a box where it is at a new size. */
 const keepMiddle = (
