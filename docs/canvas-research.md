@@ -259,24 +259,43 @@ version is about to release project saving, consider doing step 4's format first
 The branch `browser-version` was not on GitHub when I checked, so this is based
 on its description only.
 
-## Real Rainmeter pictures needed
+## Compared with real Rainmeter
 
-One screenshot settles the open rules. On the Windows PC, after the trip:
+Done on 31 December 2026 with Rainmeter 4.5.28 on Windows 11, using
+`calibration/EditorCheck` (`Check.ini`, `Rules.ini`) and a skin exported from the
+editor. `calibration/rainmeter-4.5.28.png` and `rules-rainmeter-4.5.28.png` are
+Rainmeter's own pixels. `expected.png` is our drawing of `Check.ini`, made on
+Linux, where Arial and Segoe UI are replaced by other fonts.
 
-1. Copy the folder `prototypes/canvas-research/calibration/EditorCheck` into
-   `Documents\Rainmeter\Skins`.
-2. In Rainmeter, choose Refresh all, then load `EditorCheck\Check.ini`. In
-   Rainmeter 5, set its Zoom to 100%.
-3. Set the monitor's display scale to 100% for the moment, if it isn't.
-4. Press Win+Shift+S, capture the skin, save it as PNG and send it.
+To repeat it: copy the folder into `Documents\Rainmeter\Skins`, choose Refresh
+all, load the skin and capture it. If the display scale isn't 100%, Windows
+enlarges the finished picture, so a normal screenshot is blurred; Rainmeter
+itself still draws at 100%.
 
-`calibration/expected.png` is our drawing of the same skin, for comparison. (It
-was made on Linux, where Arial and Segoe UI are replaced by other fonts.)
+- **Matches:** text height in six fonts, left/center/right alignment, turning
+  around X/Y with each alignment, rotators with a moved pivot, bars, crop, tint,
+  greyscale, opacity, and all of it with scroll-to-resize at 150%.
+- **Rotators** keep their picture's size, and the `#Scale#` matrix resizes them.
+- **Line positions:** baseline of line i = round(Y + ascent + i * line height),
+  with unrounded font measurements.
+- **Matrix:** plain numbers, `#Scale#` and `[Measure:4]` work in it, calculations
+  don't.
+- **Values:** `AutoScale=1` with `B` or `B/s` after `%1` gives "9.4 GB" and
+  "12.2 kB/s" (1 kB is 1024 bytes). A network bar with `MaxValue` in bits fills
+  as expected.
+
+Wrapping, with `ClipString=1` and W and H set (not built in the editor yet):
+
+- The number of lines is floor((H + 2) / line height), at least 1: a last line
+  may be up to 2px too tall. Without H there is one line.
+- Text that is cut ends in "…" after the last whole word that leaves room for
+  it. Only a word wider than W is cut between letters; such a word gets a line
+  of its own, and the text continues on the next line.
+- Lines also break after a hyphen.
+- `ClipString=2` without H grows the box to fit all lines.
 
 ## Open questions
 
-- Does the text height rule hold for the bundled fonts? (screenshot)
-- What does Rainmeter do with a last line that only half fits? (screenshot)
 - Must exported skins still support scroll-to-resize for Rainmeter 4.5?
 - `Combine` for shapes: add a helper library, or leave it out at first?
 

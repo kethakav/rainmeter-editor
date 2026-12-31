@@ -14,6 +14,9 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [image] Turned images export with `TransformationMatrix` instead of `ImageRotate`, moved by `Calc` measures. Stretched and turned images landed far off: Rainmeter ignores calculations inside the matrix. Checked in Rainmeter 4.5.28
+- [text] Lines of longer texts sit where Rainmeter puts them; ten lines drifted 4px apart, because Chrome rounds a font's height to whole pixels
+- [docs] The drawing rules were compared with real Rainmeter: screenshots in `prototypes/canvas-research/calibration`, findings in `docs/canvas-research.md`
 - [ui] New look in light and dark, after the website's pictures of the app: panels and pill-shaped bars float over the canvas, black instead of red, filled fields, the new logo, Instrument Sans (bundled; no more fonts from Google). Theme, Reddit, Discord, bug report and version moved to the layer panel's footer; "Import Project"/"Save Project"/"New Project" are now Open, Save and New
 - [ui] New app icon with the logo (`src-tauri/icons`)
 - [ui] Properties panels start with what a layer shows, then font, color, size and position (`Section.tsx`, `FrameFields.tsx`); text alignment sits beside the angle

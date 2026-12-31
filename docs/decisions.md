@@ -89,7 +89,9 @@ drifted apart. `docs/canvas-research.md` compares the alternatives.
 - **Positions and sizes are whole pixels** when dragged, because Rainmeter cuts
   fractions off. The panels accept fractions; the exporter rounds them.
 - **Text is measured with the font's own ascent and descent**, as DirectWrite
-  does. Not yet compared with a screenshot of real Rainmeter.
+  does, including fractions: Chrome rounds them, so `layoutText` measures the font
+  at 1000px and scales down. Baselines of upright text are then rounded to whole
+  pixels, those of turned text aren't. Matches Rainmeter 4.5.28.
 - **Text is stored with Rainmeter's turning point but turned around its middle.**
   Rainmeter turns a String around its X/Y, so that is what the layer holds and the
   exporter writes. Turning in the editor also moves X/Y (`turnAroundMiddle`) to keep
@@ -102,18 +104,20 @@ drifted apart. `docs/canvas-research.md` compares the alternatives.
 Write drawing code from Rainmeter's manual and screenshots, not from its source:
 Rainmeter is GPL v2 and this editor is MIT.
 
-## Rotators scale as a whole, and stretched images turn by matrix
+## Rotators scale as a whole, and images turn by matrix
 
 `SkinIniBuilder.ts`. Rainmeter never resizes a Rotator's picture, so `#Scale#` on
 W and H would grow the box and not the needle. Rotators are written unscaled with
-`TransformationMatrix=#Scale#; 0; 0; #Scale#; 0; 0`. `ImageRotate` turns a picture
-before stretching it into W and H, which distorts pictures that don't have their
-own proportions; those get a `TransformationMatrix` instead.
+`TransformationMatrix=#Scale#; 0; 0; #Scale#; 0; 0`.
 
-Turned images with their own proportions still use `ImageRotate`, which Rainmeter
-fits into whole-pixel W and H, so they can be up to about half a pixel off from
-the canvas. The matrix is exact and could replace it for all turned images once it
-has been seen working in real Rainmeter.
+Turned images use a matrix too. `ImageRotate` turns a picture before fitting it
+into whole-pixel W and H, which distorts stretched pictures and puts others up to
+half a pixel off. The matrix's last two numbers are lengths that depend on
+`#Scale#`, but Rainmeter 4.5.28 doesn't calculate reliably inside a matrix: with
+`(254 * #Scale#)` there, the picture lands somewhere else. So two `Calc` measures
+calculate them and the matrix reads those, which needs `DynamicVariables=1`.
+`UpdateDivider=-1` makes Rainmeter do this only once; changing the scale
+refreshes the skin.
 
 ## Hidden layers aren't exported
 

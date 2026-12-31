@@ -277,49 +277,52 @@ const textOptions = (m: TextMeter, font: ExportFont | undefined) => {
 };
 
 /**
- * ImageRotate turns the picture first and then stretches it into W and H, so it only works for
- * pictures that keep their shape; others are turned by TransformationMatrix,
- * which works in skin coordinates.
+ * Turned images use TransformationMatrix, which turns around the skin's corner
+ * and then moves the picture back. ImageRotate would turn the picture before
+ * fitting it into whole-pixel W and H, which distorts it.
  */
 function imageOptions(
   m: ImageMeter,
-  isStretched: boolean,
-): Record<string, string> {
-  const c = boxCenter(m);
+  base: string,
+): { options: Record<string, string>; measures?: MeasureSection[] } {
+  const options = {
+    X: scaledInt(m.x),
+    Y: scaledInt(m.y),
+    W: scaledInt(m.w),
+    H: scaledInt(m.h),
+    AntiAlias: "1",
+  };
+  if (m.angle % 360 === 0) return { options };
+  // The middle as exported: X, Y, W and H are rounded.
+  const c = boxCenter({
+    x: Math.round(m.x),
+    y: Math.round(m.y),
+    w: Math.round(m.w),
+    h: Math.round(m.h),
+  });
   const angle = (m.angle * Math.PI) / 180;
   const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-  if (isStretched && m.angle % 360 !== 0) {
-    const matrix = [
-      cos,
-      sin,
-      -sin,
-      cos,
-      c.x - cos * c.x + sin * c.y,
-      c.y - sin * c.x - cos * c.y,
-    ];
-    return {
-      X: scaledInt(m.x),
-      Y: scaledInt(m.y),
-      W: scaledInt(m.w),
-      H: scaledInt(m.h),
-      AntiAlias: "1",
-      // Only the last two are lengths.
-      TransformationMatrix: matrix
-        .map((v, i) =>
-          i < 4 ? String(Math.round(v * 1e6) / 1e6 + 0) : scaled(v),
-        )
-        .join("; "),
-    };
-  }
-  const w = m.w * Math.abs(cos) + m.h * Math.abs(sin);
-  const h = m.w * Math.abs(sin) + m.h * Math.abs(cos);
+  const turn = [cos, sin, -sin, cos].map((v) => Math.round(v * 1e6) / 1e6 + 0);
+  // Rainmeter doesn't calculate inside a matrix, so measures do it. They and
+  // the image only need to be read once: changing Scale refreshes the skin.
+  const move = (axis: string, distance: number): MeasureSection => ({
+    type: "Calc",
+    name: `${base}Move${axis}`,
+    options: { Formula: scaled(distance), UpdateDivider: "-1" },
+  });
+  const measures = [
+    move("X", c.x - cos * c.x + sin * c.y),
+    move("Y", c.y - sin * c.x - cos * c.y),
+  ];
+  const moves = measures.map(({ name }) => `[${name}:4]`);
   return {
-    W: scaledInt(w),
-    H: scaledInt(h),
-    X: scaledInt(c.x - w / 2),
-    Y: scaledInt(c.y - h / 2),
-    ImageRotate: String(tidy(m.angle)),
-    AntiAlias: "1",
+    options: {
+      ...options,
+      TransformationMatrix: [...turn, ...moves].join("; "),
+      DynamicVariables: "1",
+      UpdateDivider: "-1",
+    },
+    measures,
   };
 }
 
@@ -396,14 +399,12 @@ function shapeOptions(m: ShapeMeter, name: string): Record<string, string> {
   return { X: scaledInt(m.x), Y: scaledInt(m.y), Shape: shape, ...extra };
 }
 
-/** `isStretched` tells whether an image layer lost its picture's proportions. */
 export function buildSkinIni(
   layers: ExportLayer[],
   skin: { width: number; height: number },
   systemFonts: ExportFont[],
   metadata: SkinMetadata,
   allowScrollResize: boolean,
-  isStretched: (layer: ExportLayer) => boolean = () => false,
 ): SkinIniResult {
   const exporter = new RainmeterSkinExporter(metadata, skin.width, skin.height);
   exporter.properties.allowScrollResize = allowScrollResize;
@@ -452,10 +453,12 @@ export function buildSkinIni(
       if (font) fontsToCopy.add(font.src);
     } else if (meter.type === "image") {
       const ImageName = exportedImage(layer.imageSrc);
+      const { options, measures } = imageOptions(meter, base);
+      measures?.forEach((measure) => exporter.addLayer({ measure }));
       addMeter(layer, "Image", {
         ImageName,
         ...pictureOptions(meter),
-        ...imageOptions(meter, isStretched(layer)),
+        ...options,
       });
     } else if (meter.type === "rotator") {
       const ImageName = exportedImage(layer.imageSrc);

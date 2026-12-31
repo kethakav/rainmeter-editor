@@ -225,7 +225,7 @@ describe("buildSkinIni", () => {
     ]);
   });
 
-  it("turns stretched images with a matrix", () => {
+  it("turns images with a matrix, moved by measures", () => {
     const image = layer(
       "Wide",
       {
@@ -235,19 +235,15 @@ describe("buildSkinIni", () => {
       "",
       "C:/images/logo.png",
     );
-    const { ini } = buildSkinIni(
-      [image],
-      skin,
-      [],
-      metadata,
-      false,
-      () => true,
-    );
+    const { ini } = buildSkinIni([image], skin, [], metadata, false);
     expect(ini).not.toContain("ImageRotate");
     expect(ini).toContain("W=(300 * #Scale#)\nH=(50 * #Scale#)");
     // A quarter turn around (200, 150): (x, y) goes to (350 - y, x - 50).
+    expect(ini).toContain("Formula=(350 * #Scale#)");
+    expect(ini).toContain("Formula=(-50 * #Scale#)");
+    // Rainmeter 4.5.28 ignores calculations inside the matrix itself.
     expect(ini).toContain(
-      "TransformationMatrix=0; 1; -1; 0; (350 * #Scale#); (-50 * #Scale#)",
+      "TransformationMatrix=0; 1; -1; 0; [MeasureWideMoveX:4]; [MeasureWideMoveY:4]\n",
     );
   });
 

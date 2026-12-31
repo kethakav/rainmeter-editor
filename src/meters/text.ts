@@ -53,15 +53,21 @@ type TextContext = Pick<
 export const cssFont = (m: Pick<TextMeter, "font" | "fontSize">) =>
   `${m.fontSize}px "${m.font.replace(/["\\]/g, "\\$&")}", Arial, sans-serif`;
 
+// Chrome rounds a font's ascent and descent to whole pixels, Rainmeter doesn't.
+// Measured this large, the rounding no longer matters.
+const MEASURING_SIZE = 1000;
+
 /** Line positions by the font's own measurements, as Rainmeter lays text out. */
 export function layoutText(ctx: TextContext, m: TextMeter) {
-  ctx.font = cssFont(m);
   // The ascent is measured from the baseline set here, whatever was drawn before.
   ctx.textBaseline = "alphabetic";
+  ctx.font = cssFont({ font: m.font, fontSize: MEASURING_SIZE });
+  const box = ctx.measureText("x");
+  const ascent = (box.fontBoundingBoxAscent * m.fontSize) / MEASURING_SIZE;
+  const descent = (box.fontBoundingBoxDescent * m.fontSize) / MEASURING_SIZE;
+  ctx.font = cssFont(m);
   ctx.textRendering = "geometricPrecision"; // Don't round letter widths.
   const lines = m.text.split("\n");
-  const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } =
-    ctx.measureText("x");
   const width = Math.max(...lines.map((line) => ctx.measureText(line).width));
   return {
     lines,
@@ -111,5 +117,10 @@ export function drawText(ctx: CanvasRenderingContext2D, m: TextMeter) {
   ctx.rotate((m.angle * Math.PI) / 180);
   ctx.textAlign = m.align;
   ctx.fillStyle = cssColor(m.color, m.opacity);
-  lines.forEach((line, i) => ctx.fillText(line, 0, ascent + i * lineHeight));
+  lines.forEach((line, i) => {
+    const baseline = ascent + i * lineHeight;
+    // Rainmeter puts the baselines of upright text on whole pixels.
+    const y = m.angle % 360 === 0 ? Math.round(baseline) : baseline;
+    ctx.fillText(line, 0, y);
+  });
 }
