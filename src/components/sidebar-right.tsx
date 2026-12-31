@@ -119,10 +119,10 @@ export function SidebarRight({
     <>
       {/* Small screens: the panels are closed, so their actions go here. */}
       <div className="pointer-events-none fixed inset-x-3 top-3 z-40 flex items-center justify-between [&>*]:pointer-events-auto lg:hidden">
-        <div className="floating rounded-full p-[0.3125rem] md:invisible">
+        <div className="floating rounded-panel p-[0.3125rem] md:invisible">
           <SidebarTrigger className="h-8 w-8" />
         </div>
-        <div className="floating flex items-center gap-0.5 rounded-full p-[0.3125rem]">
+        <div className="floating flex items-center gap-0.5 rounded-panel p-[0.3125rem]">
           <UndoRedoButtons />
           <Button
             variant={isPanelOpen ? "default" : "ghost"}
@@ -133,7 +133,11 @@ export function SidebarRight({
             <SlidersHorizontal />
             <span className="sr-only">Properties</span>
           </Button>
-          <Button size="sm" onClick={() => setIsExportModalOpen(true)}>
+          <Button
+            size="sm"
+            className="ml-1"
+            onClick={() => setIsExportModalOpen(true)}
+          >
             Export
           </Button>
         </div>

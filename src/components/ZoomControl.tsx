@@ -53,7 +53,7 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
       <div
         role="group"
         aria-label="Zoom"
-        className="floating flex items-center gap-0.5 rounded-full p-[0.3125rem] justify-self-end"
+        className="floating flex items-center gap-0.5 rounded-panel p-[0.3125rem] justify-self-end"
       >
         <BarButton
           label="Zoom Out"
@@ -67,7 +67,7 @@ const ZoomControl: React.FC<ZoomControlProps> = ({
           <TooltipTrigger asChild>
             <button
               onClick={onResetZoom}
-              className="h-9 min-w-[46px] rounded-full px-1 text-center text-xs font-medium tabular-nums transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:h-11 touch:min-w-[3.25rem]"
+              className="h-9 min-w-[46px] rounded-lg px-1 text-center text-xs font-medium tabular-nums transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:h-11 touch:min-w-[3.25rem]"
             >
               {displayPercent}%
             </button>

@@ -85,7 +85,7 @@ const Toolbar: React.FC = () => {
       <div
         role="toolbar"
         aria-label="Tools"
-        className="floating flex items-center gap-0.5 rounded-full p-[0.3125rem] col-start-2"
+        className="floating flex items-center gap-0.5 rounded-panel p-[0.3125rem] col-start-2"
       >
         <BarButton
           label="Select"

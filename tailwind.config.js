@@ -64,8 +64,11 @@ module.exports = {
           ring: "hsl(var(--sidebar-ring))",
         },
       },
+      // Corners: panel for what floats (panels, bars, windows), xl for menus,
+      // lg for every control inside, md for a part inside a control.
       borderRadius: {
-        panel: "1rem",
+        panel: "0.875rem",
+        xl: "0.75rem",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",

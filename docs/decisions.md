@@ -13,9 +13,8 @@ Newest first. If a decision is reversed, edit its entry instead of deleting it.
 `src/index.css`, `tailwind.config.js`, `src/components`. The first restyled
 version was never pushed, so sizes and colors were measured from the pictures in
 the website's repository (`src/assets/shots/editor*`, `step-*`): a 1364x772 window,
-12px around the panels, 36px fields with 10px corners, 32px pills, 48px bars.
-Where the pictures disagree with each other (panel corners of 12 and 16px), one
-value is used everywhere.
+12px around the panels, 36px fields, 32px buttons, 48px bars.
+Corners are the app's own, see below.
 
 - **The canvas fills the window and the panels float over it.** `CanvasRenderer`
   measures the free part between them and passes it to `Stage.resize`; fitting
@@ -27,6 +26,11 @@ value is used everywhere.
   component with the shadcn tool would undo that.
 - **Bigger controls depend on the pointer (`touch:`), not on the width**, so a
   narrow window on a PC stays compact and a tablet doesn't.
+- **Corners follow one rule, not the pictures**, which mix pills with corners of
+  10, 12 and 16px. What floats has 14px (`rounded-panel`), every control inside
+  it 8px (`rounded-lg`), menus 12px, and a part inside a control 6px. A bar's 5px
+  padding makes its corners run parallel to its buttons'. Only what is round by
+  nature is a circle: color swatches and slider knobs.
 - **The bottom bars no longer follow the pictures.** Tools are centered and zoom
   is in the corner, so what adds things is apart from what moves the view. This
   depends on the free part's width (a container query), not the window's: from

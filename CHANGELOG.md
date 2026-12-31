@@ -14,6 +14,7 @@ behavior changed: scan the area tags, then `git show <hash>`.
 
 ## Unreleased
 
+- [ui] One set of corner sizes: 14px for panels, bars, windows and notifications, 8px for every button, field and row inside them, 12px for menus. Buttons and bars were pills beside squarer fields
 - [ui] Notifications close by themselves again after an earlier one was closed with the X or swiped away
 - [ui] Notifications leave upward with a fade, the way they came, and are swiped away upward; they slid out to the right
 - [ui] Bottom bars: tools stay in the middle and zoom moves to the corner (a centered pair in narrower windows), all buttons are the same size (`BarButton.tsx`), and the Bar tool has its own icon instead of a second minus sign. The Reset View button is gone; the percentage and Ctrl+0 do the same

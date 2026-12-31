@@ -20,7 +20,7 @@ interface BarButtonProps extends ButtonProps {
   wrap?: (button: React.ReactElement) => React.ReactElement;
 }
 
-/** A round button of the bottom bars, with its tooltip. */
+/** A button of the bottom bars, with its tooltip. */
 const BarButton: React.FC<BarButtonProps> = ({
   label,
   tooltip,
