@@ -4,13 +4,13 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import type { Meter } from "@/meters";
 import { newBar } from "@/meters/bar";
-import { newImage } from "@/meters/image";
+import { isCropped, newImage, shownSize } from "@/meters/image";
 import { newRotator } from "@/meters/rotator";
 import { newShape } from "@/meters/shape";
 import { newText } from "@/meters/text";
 import { platform } from "@/platform";
 import { LayerConfig, LayerType, ShapeSubType, Skin } from "@/types/layers";
-import { getImage, loadImage } from "./imageCache";
+import { getImage, loadImage, naturalSize } from "./imageCache";
 import {
   ProjectFile,
   projectFontFamilies,
@@ -87,6 +87,7 @@ class LayerManager {
   // Tools ====================================================================
 
   setActiveTool(tool: string) {
+    if (tool !== "select") this.setCropping(false);
     this.activeTool = tool;
     this.toolChanges.emit();
   }
@@ -223,10 +224,12 @@ class LayerManager {
     } else if (meter.type === "image") {
       // Keep the scale the old picture was shown at.
       const old = getImage(layer.imageSrc);
-      const w = width * (old ? meter.w / naturalSize(old).width : 1);
-      const h = height * (old ? meter.h / naturalSize(old).height : 1);
+      const shown = old && shownSize(meter, naturalSize(old));
+      const w = width * (shown ? meter.w / shown.width : 1);
+      const h = height * (shown ? meter.h / shown.height : 1);
+      const values = { w, h, cropX: 0, cropY: 0, cropW: 0, cropH: 0 };
       const at = keepMiddle(meter, w, h);
-      this.updateLayer(id, { imageSrc, meter: { ...meter, w, h, ...at } });
+      this.updateLayer(id, { imageSrc, meter: { ...meter, ...values, ...at } });
     }
     // An undo step: picking a file ends with no pointer or key event here.
     this.listChanges.emit();
@@ -310,6 +313,7 @@ class LayerManager {
   }
 
   toggleLayerLock(id: string): void {
+    if (id === this.croppingId) this.croppingId = null;
     const layer = this.getLayer(id);
     if (layer) this.updateLayer(id, { locked: !layer.locked });
   }
@@ -324,6 +328,25 @@ class LayerManager {
       return;
     }
     this.selectedIds = [...ids];
+    this.croppingId = null;
+    this.changes.emit();
+  }
+
+  private croppingId: string | null = null;
+
+  /** The selected image layer while its crop is being edited on the canvas. */
+  public getCroppingLayer(): LayerConfig | null {
+    const layer = this.getSelectedLayer();
+    return layer && layer.id === this.croppingId ? layer : null;
+  }
+
+  /** Start or stop editing the crop of the selected image layer. */
+  public setCropping(on: boolean) {
+    const layer = this.getSelectedLayer();
+    const canCrop = layer?.type === LayerType.IMAGE && !layer.locked;
+    const id = on && canCrop ? layer.id : null;
+    if (id === this.croppingId) return;
+    this.croppingId = id;
     this.changes.emit();
   }
 
@@ -384,7 +407,14 @@ class LayerManager {
       ...projectFontFamilies(project).map((font) => SingleFontLoad(font)),
       ...project.layers.map(async ({ imageSrc, meter }) => {
         if (meter.type !== "image" && meter.type !== "rotator") return;
-        const size = { width: meter.w, height: meter.h };
+        // For a stand-in; a cropped picture was at least this large.
+        const size =
+          meter.type === "image" && isCropped(meter)
+            ? {
+                width: meter.cropX + meter.cropW,
+                height: meter.cropY + meter.cropH,
+              }
+            : { width: meter.w, height: meter.h };
         // A missing picture shows as an outline; its path is kept.
         await loadImage(imageSrc, size).catch((error) =>
           console.warn(`Could not load the image ${imageSrc}:`, error),
@@ -437,11 +467,6 @@ function withCurrentSample(layer: LayerConfig): LayerConfig {
 
 const newLayerId = () =>
   `layer_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
-
-const naturalSize = (image: HTMLImageElement) => ({
-  width: image.naturalWidth,
-  height: image.naturalHeight,
-});
 
 /** Position that keeps the middle of a box where it is at a new size. */
 const keepMiddle = (

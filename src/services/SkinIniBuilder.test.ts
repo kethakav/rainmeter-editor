@@ -197,6 +197,34 @@ describe("buildSkinIni", () => {
     await expect(ini).toMatchFileSnapshot(snap("image"));
   });
 
+  it("crops, greys and tints images", () => {
+    const image = newImage({ x: 200, y: 150 }, { width: 100, height: 50 });
+    const options = (values: Partial<typeof image>) =>
+      buildSkinIni(
+        [layer("Image1", { ...image, ...values }, "", "C:/images/logo.png")],
+        skin,
+        [],
+        metadata,
+        false,
+      ).ini.match(/^(ImageCrop|Greyscale|ImageTint)=.*/gm);
+    expect(options({})).toBeNull();
+    expect(options({ opacity: 0.5 })).toEqual(["ImageTint=255,255,255,128"]);
+    expect(
+      options({
+        cropX: 10,
+        cropY: 20,
+        cropW: 100,
+        cropH: 50,
+        greyscale: true,
+        tintColor: "#ff8000",
+      }),
+    ).toEqual([
+      "ImageCrop=10,20,100,50",
+      "Greyscale=1",
+      "ImageTint=255,128,0,255",
+    ]);
+  });
+
   it("turns stretched images with a matrix", () => {
     const image = layer(
       "Wide",

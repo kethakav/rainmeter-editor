@@ -66,7 +66,7 @@ export function meterFrame(ctx: CanvasRenderingContext2D, meter: Meter): Frame {
 export function drawMeter(
   ctx: CanvasRenderingContext2D,
   meter: Meter,
-  image?: CanvasImageSource,
+  image?: HTMLImageElement,
 ) {
   ctx.save();
   if (meter.type === "bar") {

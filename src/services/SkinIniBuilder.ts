@@ -4,7 +4,7 @@ import type { Meter } from "@/meters";
 import type { BarMeter } from "@/meters/bar";
 import { rainmeterColor } from "@/meters/color";
 import { boxCenter } from "@/meters/frame";
-import type { ImageMeter } from "@/meters/image";
+import { ImageMeter, isCropped } from "@/meters/image";
 import { pivot, RotatorMeter } from "@/meters/rotator";
 import type { ShapeMeter } from "@/meters/shape";
 import type { TextMeter } from "@/meters/text";
@@ -323,6 +323,18 @@ function imageOptions(
   };
 }
 
+/** What Rainmeter does to the picture before it turns and resizes it. */
+function pictureOptions(m: ImageMeter): Record<string, string> {
+  const crop = [m.cropX, m.cropY, m.cropW, m.cropH];
+  const tint = rainmeterColor(m.tintColor, m.opacity);
+  return {
+    ...(isCropped(m) ? { ImageCrop: crop.join(",") } : {}),
+    ...(m.greyscale ? { Greyscale: "1" } : {}),
+    // The last number is the opacity.
+    ...(tint === "255,255,255,255" ? {} : { ImageTint: tint }),
+  };
+}
+
 function rotatorOptions(m: RotatorMeter): Record<string, string> {
   // Rainmeter turns the picture around the middle of the meter, so the meter is
   // centered on the turning point. It never resizes a Rotator's picture:
@@ -440,8 +452,11 @@ export function buildSkinIni(
       if (font) fontsToCopy.add(font.src);
     } else if (meter.type === "image") {
       const ImageName = exportedImage(layer.imageSrc);
-      const options = imageOptions(meter, isStretched(layer));
-      addMeter(layer, "Image", { ImageName, ...options });
+      addMeter(layer, "Image", {
+        ImageName,
+        ...pictureOptions(meter),
+        ...imageOptions(meter, isStretched(layer)),
+      });
     } else if (meter.type === "rotator") {
       const ImageName = exportedImage(layer.imageSrc);
       const def = findRotatorMeasure(layer.measure);

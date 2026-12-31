@@ -6,6 +6,11 @@ const loaded = new Map<string, { url: string; image: HTMLImageElement }>();
 /** The picture if it is loaded. */
 export const getImage = (source: string) => loaded.get(source)?.image;
 
+export const naturalSize = (image: HTMLImageElement) => ({
+  width: image.naturalWidth,
+  height: image.naturalHeight,
+});
+
 /**
  * Load a picture so it can be drawn. `size` is for the stand-in the browser
  * version shows for missing ones.

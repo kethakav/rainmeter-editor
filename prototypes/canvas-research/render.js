@@ -168,15 +168,18 @@ function prepareImage(m, env) {
   if (grey || alpha < 255 || r + g + b < 765) {
     const c = surface(img.width, img.height);
     const k = c.getContext("2d");
-    if (grey) k.filter = "grayscale(1)";
     k.drawImage(img, 0, 0);
-    k.filter = "none";
-    k.globalCompositeOperation = "multiply";
-    k.fillStyle = `rgb(${r},${g},${b})`;
-    k.fillRect(0, 0, c.width, c.height);
-    k.globalCompositeOperation = "destination-in";
-    k.globalAlpha = alpha / 255;
-    k.drawImage(img, 0, 0);
+    // Pixel by pixel: blend modes would paint the tint into soft edges.
+    const px = k.getImageData(0, 0, c.width, c.height);
+    for (let i = 0; i < px.data.length; i += 4) {
+      let [pr, pg, pb, pa] = px.data.subarray(i, i + 4);
+      if (grey) pr = pg = pb = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+      px.data.set(
+        [(pr * r) / 255, (pg * g) / 255, (pb * b) / 255, (pa * alpha) / 255],
+        i,
+      );
+    }
+    k.putImageData(px, 0, 0);
     img = c;
   }
   return img;

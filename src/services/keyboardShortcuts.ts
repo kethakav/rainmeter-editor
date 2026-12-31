@@ -90,6 +90,11 @@ export function handleEditorShortcut(e: KeyboardEvent): boolean {
     return true;
   }
 
+  if (["Escape", "Enter"].includes(e.key) && layerManager.getCroppingLayer()) {
+    layerManager.setCropping(false);
+    return true;
+  }
+
   if (e.key === "Escape") {
     if (layerManager.activeTool !== "select") {
       layerManager.setActiveTool("select");
